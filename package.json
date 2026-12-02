@@ -1,0 +1,61 @@
+{
+  "name": "apex-overlay",
+  "version": "1.0.0",
+  "description": "Suite complète d'overlays télémétrie open-source pour iRacing (Electron + React + SDK mémoire partagée iRacing + OBS Browser Source)",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "dev": "concurrently -k \"npm:dev:vite\" \"npm:dev:electron\"",
+    "dev:vite": "vite --port 5178",
+    "dev:electron": "wait-on tcp:5178 && npm run build:electron && node scripts/launch-electron.cjs --dev",
+    "build:electron": "esbuild electron/main.ts electron/preload.ts --bundle --platform=node --format=cjs --outdir=dist-electron --out-extension:.js=.cjs --external:electron --sourcemap",
+    "build:web": "vite build",
+    "build": "npm run build:web && npm run build:electron",
+    "typecheck": "tsc --noEmit",
+    "start": "npm run build && node scripts/launch-electron.cjs",
+    "package": "npm run build && electron-builder --win"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.5",
+    "@types/react-dom": "^18.3.0",
+    "@types/ws": "^8.5.13",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "concurrently": "^9.1.0",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.24.0",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.15",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.apexoverlay.iracing",
+    "productName": "ApexOverlay",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "bridge/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "bridge",
+        "to": "bridge"
+      }
+    ],
+    "win": {
+      "target": "nsis"
+    }
+  }
+}
