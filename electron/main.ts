@@ -12,11 +12,14 @@ import { WIDGET_REGISTRY } from '../src/registry/widgets';
 import { ConfigStore } from './configStore';
 import { IRacingBridgeManager } from './bridgeManager';
 import { DemoTelemetrySimulator } from './demoSimulator';
+import { LiveLapRecorder, SessionStore } from './sessionStore';
 import { TelemetryServer } from './telemetryServer';
 
 let mainWindow: BrowserWindow | null = null;
 const overlayWindows = new Map<WidgetId, BrowserWindow>();
 let configStore: ConfigStore;
+let sessionStore: SessionStore;
+let liveRecorder: LiveLapRecorder;
 let telemetryServer: TelemetryServer;
 let bridgeManager: IRacingBridgeManager;
 let demoSim: DemoTelemetrySimulator;
@@ -215,6 +218,12 @@ function registerIpcHandlers(): void {
   ipcMain.handle('util:openExternal', (_e, url: string) => {
     shell.openExternal(url);
   });
+
+  ipcMain.handle('sessions:list', () => sessionStore.listSessions());
+  ipcMain.handle('sessions:load', (_e, id: string) => sessionStore.loadSession(id));
+  ipcMain.handle('sessions:save', (_e, session) => sessionStore.saveSession(session));
+  ipcMain.handle('sessions:delete', (_e, id: string) => sessionStore.deleteSession(id));
+  ipcMain.handle('sessions:getLive', () => liveRecorder.getCurrentSession());
 }
 
 function registerShortcuts(): void {
@@ -235,6 +244,8 @@ function registerShortcuts(): void {
 
 app.whenReady().then(() => {
   configStore = new ConfigStore();
+  sessionStore = new SessionStore();
+  liveRecorder = new LiveLapRecorder(sessionStore);
   demoSim = new DemoTelemetrySimulator();
   telemetryServer = new TelemetryServer(
     configStore.get().settings.serverPort,
@@ -245,6 +256,7 @@ app.whenReady().then(() => {
   bridgeManager = new IRacingBridgeManager(
     (liveState) => {
       lastLiveTimestamp = Date.now();
+      liveRecorder.ingest(liveState);
       if (configStore.get().settings.mode === 'auto') {
         telemetryServer.broadcastTelemetry(liveState);
       }

@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { AppConfig, WidgetId } from '../src/types/overlay';
+import type { RecordedSession, RecordedSessionMeta } from '../src/types/telemetrySession';
 
 export interface ApexElectronAPI {
   getConfig: () => Promise<AppConfig>;
@@ -12,6 +13,11 @@ export interface ApexElectronAPI {
   getIRacingStatus: () => Promise<{ connected: boolean; port: number }>;
   copyText: (text: string) => Promise<void>;
   openExternal: (url: string) => Promise<void>;
+  listSessions: () => Promise<RecordedSessionMeta[]>;
+  loadSession: (id: string) => Promise<RecordedSession | null>;
+  saveSession: (session: RecordedSession) => Promise<RecordedSessionMeta>;
+  deleteSession: (id: string) => Promise<boolean>;
+  getLiveSession: () => Promise<RecordedSession | null>;
   onConfigUpdated: (cb: (config: AppConfig) => void) => () => void;
   onIRacingStatus: (cb: (connected: boolean) => void) => () => void;
 }
@@ -24,6 +30,11 @@ const api: ApexElectronAPI = {
   getIRacingStatus: () => ipcRenderer.invoke('telemetry:status'),
   copyText: (text) => ipcRenderer.invoke('util:copyText', text),
   openExternal: (url) => ipcRenderer.invoke('util:openExternal', url),
+  listSessions: () => ipcRenderer.invoke('sessions:list'),
+  loadSession: (id) => ipcRenderer.invoke('sessions:load', id),
+  saveSession: (session) => ipcRenderer.invoke('sessions:save', session),
+  deleteSession: (id) => ipcRenderer.invoke('sessions:delete', id),
+  getLiveSession: () => ipcRenderer.invoke('sessions:getLive'),
   onConfigUpdated: (cb) => {
     const handler = (_e: Electron.IpcRendererEvent, cfg: AppConfig) => cb(cfg);
     ipcRenderer.on('config:updated', handler);

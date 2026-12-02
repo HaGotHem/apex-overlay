@@ -261,6 +261,16 @@ async function runCapture(): Promise<void> {
   );
   console.log('[Capture] Control Panel (1280x800)');
 
+  // 4. Capture 3D Telemetry & Setup Engineering Studio
+  await loadAndCapture(
+    `http://127.0.0.1:${CAPTURE_PORT}/?panel=1&view=telemetry&port=${CAPTURE_PORT}`,
+    1400,
+    900,
+    950,
+    path.join(projectRoot, 'docs', 'telemetry-studio-3d.png')
+  );
+  console.log('[Capture] Telemetry Studio 3D (1400x900)');
+
   clearInterval(tickTimer);
   server.stop();
   win.destroy();

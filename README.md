@@ -13,7 +13,24 @@ Application desktop Windows (Electron + React + TypeScript + pont télémétrie 
 - **Customisation complète par widget** : opacité, échelle, taille de police locale, couleur d'accent propre, en-tête (hériter / afficher / masquer), rayon des coins, mode compact, affichage hors piste, position/dimensions et options métier dédiées par widget.
 - **Suite Spotter & Crew Chief** : radar 360° angles morts, radio ingénieur temps réel, consignes tactiques (`PUSH`, `LIFT & COAST`, `BOX THIS LAP`, `DEFEND`), arcs de proximité, surveillance incidents/pénalités, prédiction de sortie des stands et **synthèse vocale locale Windows TTS (FR / EN)**.
 - **0 % connexion / 100 % local** : lit directement la mémoire partagée officielle iRacing (`Local\IRSDKMemMapFileName`) sans aucun identifiant ni serveur distant.
+- **Studio Télémétrie 3D & Aide au Setup** : page post-course / entraînement intégrée avec graphiques 3D interactifs, courbes synchronisées sous/sur-virage + pédales/volant/hauteurs de caisse et assistant de réglage iRacing priorisé (`P1` à `P5`).
 - **OBS Browser Source natif** : chaque widget est exposé en local sur `http://127.0.0.1:19850/#/overlay/<id>?obs=1` avec fond transparent.
+
+---
+
+## Studio Télémétrie 3D & Aide au Setup
+
+![Studio Télémétrie 3D & Setup](docs/telemetry-studio-3d.png)
+
+Accessible depuis le sélecteur en haut de l'application (**Overlays** / **Télémétrie 3D & Setup**), ce studio enregistre automatiquement vos tours iRacing en local (JSON dans `userData/telemetry-sessions`) et inclut une session **Démo Spa GT3 (3 tours)** :
+
+- **4 vues 3D interactives (orbite souris + zoom + clic pour naviguer)** :
+  - **Circuit 3D** : tracé en élévation 3D coloré par sous-virage (`+°`) / sur-virage (`-°`), inputs pédales ou talonnage.
+  - **Aéro & Bottoming 3D** : nappe vitesse × charge latérale/freinage × hauteur de caisse avec plan de seuil de talonnage réglable (mm).
+  - **G-G-V 3D** : enveloppe de friction `LatG × LongG × Vitesse` colorée selon l'équilibre sous-virage / sur-virage.
+  - **Châssis & Pneus 3D** : visualisation instantanée des 4 pneus, angles de braquage et compressions/débattements de suspension.
+- **Tracés 2D synchronisés** : angle de sous/sur-virage vs angle volant, pédales gaz/frein (avec déclenchements ABS/TC), vitesse & rapport (avec comparaison au meilleur tour), et hauteurs de caisse AV/AR avec zones de talonnage.
+- **Assistant Ingénieur Setup iRacing (ordre P1 → P5)** : matrice Entrée / Mi-virage / Sortie × Basse / Moyenne / Haute vitesse, vitesse seuil d'apparition du talonnage, tableau cliquable virage par virage, températures I/M/O + histogrammes amortisseurs basse/haute vitesse, et recommandations priorisées (Rake & Bump Rubber Gap, ARB, Diff Preload, Ressorts, Amortisseurs / Carrossage).
 
 ---
 

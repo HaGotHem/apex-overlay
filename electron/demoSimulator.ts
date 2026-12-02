@@ -330,6 +330,20 @@ export class DemoTelemetrySimulator {
       ? 100
       : Math.round(Math.max(0, Math.min(95, ((12 - minRhDemo) / 11.5) * 95)));
 
+    const speedMs = speedKmh / 3.6;
+    const yawRateRad = Number(((latG * 9.80665) / Math.max(12, speedMs)).toFixed(4));
+    const rakeMm = Number((rearRideHeightMm - frontRideHeightMm).toFixed(1));
+    const understeerDeg =
+      Math.abs(steeringRad) > 0.15
+        ? Number((Math.sin(t * 0.9) * 2.4 + (brake > 0.2 ? 1.4 : throttle > 0.85 ? -1.8 : 0.3)).toFixed(2))
+        : 0;
+    const shockVelMmS = {
+      fl: Number((Math.cos(t * 7.5) * 42 + (longG < -0.5 ? 24 : 0)).toFixed(1)),
+      fr: Number((Math.sin(t * 7.2) * 38 + (longG < -0.5 ? 22 : 0)).toFixed(1)),
+      rl: Number((Math.cos(t * 6.8) * 36 - (longG < -0.5 ? 18 : 0)).toFixed(1)),
+      rr: Number((Math.sin(t * 6.4) * 34 - (longG < -0.5 ? 16 : 0)).toFixed(1)),
+    };
+
     return {
       timestamp: now,
       source: 'demo',
@@ -495,6 +509,10 @@ export class DemoTelemetrySimulator {
             { speedKmh: 236, zone: 'front', minHeightMm: 1.9, lap: playerLap, lapDistPct: 0.23 },
           ],
         },
+        yawRateRad,
+        rakeMm,
+        understeerDeg,
+        shockVelMmS,
       },
       drivers: entries,
       relative,

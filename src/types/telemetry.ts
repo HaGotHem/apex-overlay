@@ -248,6 +248,12 @@ export interface TelemetryState {
 
     // Suspension & Bottoming (Talonnage)
     bottoming: BottomingTelemetry;
+
+    // Handling / Balance & Shock Velocities
+    yawRateRad: number;
+    rakeMm: number;
+    understeerDeg: number; // + = sous-virage, - = sur-virage
+    shockVelMmS: { fl: number; fr: number; rl: number; rr: number };
   };
 
   drivers: DriverEntry[];

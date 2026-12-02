@@ -822,6 +822,27 @@ class IRacingSharedMem:
         min_rh = min(front_rh, rear_rh)
         severity_pct = 100.0 if min_rh <= 0.5 else (max(0.0, min(100.0, (12.0 - min_rh) / 11.5 * 100.0)) if is_bot or min_rh < 12.0 else 0.0)
 
+        # Handling balance (Understeer / Oversteer), Rake & Shock Velocities
+        steer_rad = float(g("SteeringWheelAngle", 0.0))
+        yaw_rate = float(g("YawRate", 0.0))
+        rake_mm = round(rear_rh - front_rh, 1)
+
+        if speed_ms > 10.0 and abs(steer_rad) > 0.06:
+            if steer_rad * yaw_rate < -0.002:
+                # Counter-steering -> strong oversteer
+                understeer_deg = -min(16.0, abs(steer_rad) * (180.0 / math.pi) * 0.25)
+            else:
+                expected_steer_abs = abs(yaw_rate) * 2.65 * 14.0 / max(10.0, speed_ms)
+                raw_us_deg = (abs(steer_rad) - expected_steer_abs) * (180.0 / math.pi) * 0.25
+                understeer_deg = max(-16.0, min(16.0, raw_us_deg))
+        else:
+            understeer_deg = 0.0
+
+        lf_sv = float(g("LFshockVel", 0.0)) * 1000.0
+        rf_sv = float(g("RFshockVel", 0.0)) * 1000.0
+        lr_sv = float(g("LRshockVel", 0.0)) * 1000.0
+        rr_sv = float(g("RRshockVel", 0.0)) * 1000.0
+
         return {
             "timestamp": int(time.time() * 1000),
             "source": "iracing",
@@ -982,6 +1003,15 @@ class IRacingSharedMem:
                     "eventCount": self.bottoming_event_count,
                     "severityPct": round(severity_pct, 0),
                     "recentEvents": list(self.bottoming_events),
+                },
+                "yawRateRad": round(yaw_rate, 4),
+                "rakeMm": rake_mm,
+                "understeerDeg": round(understeer_deg, 2),
+                "shockVelMmS": {
+                    "fl": round(lf_sv, 1),
+                    "fr": round(rf_sv, 1),
+                    "rl": round(lr_sv, 1),
+                    "rr": round(rr_sv, 1),
                 },
             },
             "drivers": drivers,

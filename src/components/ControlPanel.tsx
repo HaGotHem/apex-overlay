@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
   Activity,
+  Box,
   Check,
   Copy,
   Eye,
   EyeOff,
   Gauge,
+  Layers,
   Lock,
   Palette,
   Radio,
@@ -26,6 +28,7 @@ import {
   WIDGET_REGISTRY,
 } from '../registry/widgets';
 import type { WidgetId, WidgetOptionDef } from '../types/overlay';
+import { TelemetryStudio } from './telemetry/TelemetryStudio';
 import { WidgetRenderer } from './WidgetRenderer';
 
 const ACCENT_PRESETS = [
@@ -56,6 +59,9 @@ export const ControlPanel: React.FC = () => {
   const config = !window.apexAPI && remoteConfig ? remoteConfig : baseConfig;
   const [selectedId, setSelectedId] = useState<WidgetId>('standings');
   const [inspectorTab, setInspectorTab] = useState<'widget' | 'theme'>('widget');
+  const [activeView, setActiveView] = useState<'overlays' | 'telemetry'>(() =>
+    new URLSearchParams(window.location.search).get('view') === 'telemetry' ? 'telemetry' : 'overlays'
+  );
   const [search, setSearch] = useState('');
   const [copiedObs, setCopiedObs] = useState(false);
 
@@ -238,45 +244,72 @@ export const ControlPanel: React.FC = () => {
   return (
     <div className="w-full h-full flex flex-col bg-[#07090d] text-slate-100 overflow-hidden">
       {/* Top Bar */}
-      <header className="h-14 shrink-0 border-b border-white/10 bg-[#0b0e14] px-4 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+      <header className="h-14 shrink-0 border-b border-white/10 bg-[#0b0e14] px-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center font-black text-slate-950 shadow-lg"
+            className="w-8 h-8 rounded-lg flex items-center justify-center font-black text-slate-950 shadow-lg shrink-0"
             style={{ backgroundColor: config.settings.accentColor }}
           >
             <Gauge className="w-5 h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="text-sm font-black tracking-wide text-white">ApexOverlay</h1>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-cyan-300">
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-cyan-300 whitespace-nowrap">
                 {WIDGET_REGISTRY.length} WIDGETS · {activeTheme.name.toUpperCase()}
               </span>
             </div>
-            <div className="text-[11px] text-slate-400">
-              {activeCount} overlay{activeCount > 1 ? 's' : ''} actif{activeCount > 1 ? 's' : ''} ·{' '}
-              Raccourcis : <span className="font-mono text-slate-300">Ctrl+Shift+L</span> (verrou) ·{' '}
-              <span className="font-mono text-slate-300">Ctrl+Shift+H</span> (masquer)
+            <div className="text-[11px] text-slate-400 truncate">
+              {activeCount} actif{activeCount > 1 ? 's' : ''} ·{' '}
+              <span className="font-mono text-slate-300">Ctrl+Shift+L / H</span>
             </div>
+          </div>
+
+          {/* Primary View Switch: Overlays vs 3D Telemetry & Setup */}
+          <div className="flex items-center rounded-lg bg-white/[0.04] border border-white/10 p-0.5 text-xs ml-1 shrink-0">
+            <button
+              onClick={() => setActiveView('overlays')}
+              className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                activeView === 'overlays'
+                  ? 'bg-cyan-500/25 text-cyan-300 border border-cyan-400/30'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              Overlays
+            </button>
+            <button
+              onClick={() => setActiveView('telemetry')}
+              className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                activeView === 'telemetry'
+                  ? 'bg-indigo-500/25 text-indigo-300 border border-indigo-400/30'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+            >
+              <Box className="w-3.5 h-3.5" />
+              Télémétrie 3D &amp; Setup
+            </button>
           </div>
         </div>
 
         {/* Center/Right Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           {/* Quick Theme Toggle Button */}
-          <button
-            onClick={() =>
-              setInspectorTab((t) => (t === 'theme' ? 'widget' : 'theme'))
-            }
-            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border transition-colors ${
-              inspectorTab === 'theme'
-                ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-300'
-                : 'bg-white/[0.05] border-white/10 text-slate-200 hover:bg-white/10'
-            }`}
-          >
-            <Palette className="w-3.5 h-3.5" />
-            Thèmes &amp; Style
-          </button>
+          {activeView === 'overlays' && (
+            <button
+              onClick={() =>
+                setInspectorTab((t) => (t === 'theme' ? 'widget' : 'theme'))
+              }
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border whitespace-nowrap transition-colors ${
+                inspectorTab === 'theme'
+                  ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-300'
+                  : 'bg-white/[0.05] border-white/10 text-slate-200 hover:bg-white/10'
+              }`}
+            >
+              <Palette className="w-3.5 h-3.5" />
+              Thèmes
+            </button>
+          )}
 
           {/* Telemetry Source Switch */}
           <div className="flex items-center rounded-lg bg-white/[0.04] border border-white/10 p-0.5 text-xs">
@@ -395,8 +428,10 @@ export const ControlPanel: React.FC = () => {
         </div>
       </header>
 
-      {/* Main 3-Column Layout */}
-      <div className="flex-1 min-h-0 flex">
+      {activeView === 'telemetry' ? (
+        <TelemetryStudio />
+      ) : (
+        <div className="flex-1 min-h-0 flex">
         {/* Left Sidebar: 8 Categories & All 45 Widgets */}
         <aside className="w-64 shrink-0 border-r border-white/10 bg-[#090c11] flex flex-col">
           <div className="p-3 border-b border-white/10">
@@ -1117,7 +1152,8 @@ export const ControlPanel: React.FC = () => {
             )}
           </div>
         </aside>
-      </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AppConfig, WidgetId } from '../types/overlay';
+import type { RecordedSession, RecordedSessionMeta } from '../types/telemetrySession';
 import { createDefaultConfig } from '../registry/widgets';
 
 declare global {
@@ -15,6 +16,11 @@ declare global {
       getIRacingStatus: () => Promise<{ connected: boolean; port: number }>;
       copyText: (text: string) => Promise<void>;
       openExternal: (url: string) => Promise<void>;
+      listSessions: () => Promise<RecordedSessionMeta[]>;
+      loadSession: (id: string) => Promise<RecordedSession | null>;
+      saveSession: (session: RecordedSession) => Promise<RecordedSessionMeta>;
+      deleteSession: (id: string) => Promise<boolean>;
+      getLiveSession: () => Promise<RecordedSession | null>;
       onConfigUpdated: (cb: (config: AppConfig) => void) => () => void;
       onIRacingStatus: (cb: (connected: boolean) => void) => () => void;
     };
