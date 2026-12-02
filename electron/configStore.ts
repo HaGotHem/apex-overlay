@@ -1,8 +1,50 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app } from 'electron';
-import type { AppConfig, WidgetId } from '../src/types/overlay';
+import type { AppConfig, LayoutProfile, WidgetId } from '../src/types/overlay';
+import {
+  applyProfileToConfig,
+  BUILTIN_PROFILES,
+  snapshotCurrentProfile,
+} from '../src/registry/profiles';
 import { createDefaultConfig, WIDGET_REGISTRY } from '../src/registry/widgets';
+
+function mergeIncomingConfig(raw: Partial<AppConfig>): AppConfig {
+  const defaults = createDefaultConfig();
+  const builtInIds = new Set(BUILTIN_PROFILES.map((p) => p.id));
+  const customProfiles: LayoutProfile[] = Array.isArray(raw.profiles)
+    ? raw.profiles.filter(
+        (p): p is LayoutProfile =>
+          Boolean(p && typeof p.id === 'string' && !builtInIds.has(p.id) && !p.builtIn)
+      )
+    : [];
+  const mergedProfiles = [...BUILTIN_PROFILES, ...customProfiles];
+  const activeProfileId =
+    raw.activeProfileId && mergedProfiles.some((p) => p.id === raw.activeProfileId)
+      ? raw.activeProfileId
+      : defaults.activeProfileId;
+
+  const merged: AppConfig = {
+    activeProfileId,
+    profiles: mergedProfiles,
+    settings: { ...defaults.settings, ...(raw.settings ?? {}) },
+    widgets: { ...defaults.widgets },
+  };
+  for (const meta of WIDGET_REGISTRY) {
+    const saved = raw.widgets?.[meta.id];
+    if (saved) {
+      merged.widgets[meta.id] = {
+        ...defaults.widgets[meta.id],
+        ...saved,
+        settings: {
+          ...defaults.widgets[meta.id].settings,
+          ...(saved.settings ?? {}),
+        },
+      };
+    }
+  }
+  return merged;
+}
 
 export class ConfigStore {
   private filePath: string;
@@ -20,24 +62,7 @@ export class ConfigStore {
         return defaults;
       }
       const raw = JSON.parse(fs.readFileSync(this.filePath, 'utf-8')) as Partial<AppConfig>;
-      const merged: AppConfig = {
-        settings: { ...defaults.settings, ...(raw.settings ?? {}) },
-        widgets: { ...defaults.widgets },
-      };
-      for (const meta of WIDGET_REGISTRY) {
-        const saved = raw.widgets?.[meta.id];
-        if (saved) {
-          merged.widgets[meta.id] = {
-            ...defaults.widgets[meta.id],
-            ...saved,
-            settings: {
-              ...defaults.widgets[meta.id].settings,
-              ...(saved.settings ?? {}),
-            },
-          };
-        }
-      }
-      return merged;
+      return mergeIncomingConfig(raw);
     } catch {
       return defaults;
     }
@@ -85,6 +110,72 @@ export class ConfigStore {
         },
       },
     };
+    this.save();
+    return this.config;
+  }
+
+  public applyProfile(profileId: string): AppConfig {
+    this.config = applyProfileToConfig(this.config, profileId);
+    this.save();
+    return this.config;
+  }
+
+  public saveProfile(name: string, description?: string): AppConfig {
+    const profile = snapshotCurrentProfile(this.config, name, description);
+    this.config = {
+      ...this.config,
+      activeProfileId: profile.id,
+      profiles: [...this.config.profiles, profile],
+    };
+    this.save();
+    return this.config;
+  }
+
+  public deleteProfile(profileId: string): AppConfig {
+    const target = this.config.profiles.find((p) => p.id === profileId);
+    if (!target || target.builtIn) return this.config;
+    const nextProfiles = this.config.profiles.filter((p) => p.id !== profileId);
+    this.config = {
+      ...this.config,
+      activeProfileId:
+        this.config.activeProfileId === profileId ? 'sprint' : this.config.activeProfileId,
+      profiles: nextProfiles,
+    };
+    this.save();
+    return this.config;
+  }
+
+  public applyStyleToAllWidgets(sourceId: WidgetId): AppConfig {
+    const src = this.config.widgets[sourceId];
+    if (!src) return this.config;
+    const nextWidgets = { ...this.config.widgets };
+    for (const meta of WIDGET_REGISTRY) {
+      const cur = nextWidgets[meta.id];
+      nextWidgets[meta.id] = {
+        ...cur,
+        opacity: src.opacity,
+        scale: src.scale,
+        themeOverride: src.themeOverride,
+        surfaceOverride: src.surfaceOverride,
+        bgColorOverride: src.bgColorOverride,
+        accentOverride: src.accentOverride,
+        headerMode: src.headerMode,
+        footerMode: src.footerMode,
+        borderRadiusOverride: src.borderRadiusOverride,
+        compact: src.compact,
+        fontScale: src.fontScale,
+      };
+    }
+    this.config = {
+      ...this.config,
+      widgets: nextWidgets,
+    };
+    this.save();
+    return this.config;
+  }
+
+  public importConfig(incoming: Partial<AppConfig>): AppConfig {
+    this.config = mergeIncomingConfig(incoming);
     this.save();
     return this.config;
   }

@@ -1,6 +1,6 @@
 # ApexOverlay — Suite d'overlays télémétrie open-source pour iRacing
 
-Application desktop Windows (Electron + React + TypeScript + pont télémétrie Python officiel iRacing SDK) **100 % locale, gratuite et sans aucun compte/connexion**, regroupant **46 widgets d'overlay personnalisables** répartis en 8 catégories, **6 thèmes visuels globaux**, une suite complète **Spotter & Crew Chief (avec voix locale FR/EN)**, la **détection de talonnage (Bottoming)** avec vitesse seuil, le support **click-through** au-dessus d'iRacing, **OBS Browser Source** et un **mode Simulation Démo**.
+Application desktop Windows (Electron + React + TypeScript + pont télémétrie Python officiel iRacing SDK) **100 % locale, gratuite et sans aucun compte/connexion**, regroupant **46 widgets d'overlay personnalisables** répartis en 8 catégories, **13 thèmes visuels globaux (7 styles Pro inspirés de RaceLab Lumina, GO Fast Liquid Glass & P1Doks + 6 classiques)**, une suite complète **Spotter & Crew Chief (avec voix locale FR/EN)**, la **détection de talonnage (Bottoming)** avec vitesse seuil, le support **click-through** au-dessus d'iRacing, **OBS Browser Source** et un **mode Simulation Démo**.
 
 ![ApexOverlay Control Panel](docs/control-panel.png)
 
@@ -9,8 +9,10 @@ Application desktop Windows (Electron + React + TypeScript + pont télémétrie 
 ## Points forts
 
 - **46 widgets d'overlay** couvrant classement multiclasse avec séparateurs de classe, stratégie, pilotage, talonnage (bottoming), environnement, analyse des tours, stream et Spotter / Crew Chief.
-- **6 thèmes visuels globaux** appliqués instantanément à tous les widgets + réglages globaux (couleur d'accent, rayon des coins, taille de police, en-têtes, flou glassmorphism).
-- **Customisation complète par widget** : opacité, échelle, taille de police locale, couleur d'accent propre, en-tête (hériter / afficher / masquer), rayon des coins, mode compact, affichage hors piste, position/dimensions et options métier dédiées par widget.
+- **13 thèmes visuels globaux & Studio de Style complet** : 7 styles Pro (*Lumina Broadcast*, *Liquid Glass*, *P1 Cobalt*, *P1 Carbon*, *P1 Ember*, *P1 Teal*, *P1 Neon*) + 6 thèmes classiques, avec choix du matériau/profondeur (`raised-glass`, `bordered`, `flat`, `minimal`), Mix & Match (barres de classe, badges SR/iRating, surbrillance ligne joueur), 5 polices (`Onest`, `Plus Jakarta Sans`, `Inter`, `Archivo`, `JetBrains Mono`), chiffres monospace optionnels, densité, palettes daltonisme (*Deutéranopie / Protanopie / Tritanopie*), mode performance VR/FPS+ et masquage automatique hors piste.
+- **Colonnes réordonnables par glisser-déposer** : personnalisez l'ordre et la visibilité des colonnes sur *Standings* et *Relative* (deltas position/iRating, meilleur tour violet, tags `OUT`/stint, etc.).
+- **Customisation complète par widget + « Copier à tous »** : thème propre, surface, fond personnalisé, opacité, échelle, taille de police locale, couleur d'accent propre, en-tête et pied de page (hériter / afficher / masquer), rayon des coins, mode compact, affichage hors piste, position/dimensions et options métier dédiées par widget.
+- **5 profils de course intégrés + profils personnalisés + Export/Import JSON** : bascule instantanée (`Ctrl+Shift+1..5`) entre *Sprint Race (Lumina)*, *Endurance Multiclasse (P1)*, *Qualif & Télémétrie (GO Fast)*, *Broadcast / Stream OBS* et *Minimal / VR (FPS+)*.
 - **Suite Spotter & Crew Chief** : radar 360° angles morts, radio ingénieur temps réel, consignes tactiques (`PUSH`, `LIFT & COAST`, `BOX THIS LAP`, `DEFEND`), arcs de proximité, surveillance incidents/pénalités, prédiction de sortie des stands et **synthèse vocale locale Windows TTS (FR / EN)**.
 - **0 % connexion / 100 % local** : lit directement la mémoire partagée officielle iRacing (`Local\IRSDKMemMapFileName`) sans aucun identifiant ni serveur distant.
 - **Studio Télémétrie 3D & Aide au Setup** : page post-course / entraînement intégrée avec graphiques 3D interactifs, courbes synchronisées sous/sur-virage + pédales/volant/hauteurs de caisse et assistant de réglage iRacing priorisé (`P1` à `P5`).
@@ -34,7 +36,19 @@ Accessible depuis le sélecteur en haut de l'application (**Overlays** / **Tél�
 
 ---
 
-## Thèmes globaux (6 préréglages)
+## Thèmes globaux (13 préréglages)
+
+### Styles Pro (7)
+
+| Lumina Broadcast (RaceLab) | Liquid Glass (GO Fast) | P1 Cobalt (P1Doks) | P1 Carbon (P1Doks) |
+| :---: | :---: | :---: | :---: |
+| ![Lumina Broadcast](docs/themes/lumina-broadcast.png) | ![Liquid Glass](docs/themes/liquid-glass.png) | ![P1 Cobalt](docs/themes/p1-engineering.png) | ![P1 Carbon](docs/themes/p1-carbon.png) |
+
+| P1 Ember (P1Doks) | P1 Teal (P1Doks) | P1 Neon (P1Doks) |
+| :---: | :---: | :---: |
+| ![P1 Ember](docs/themes/p1-ember.png) | ![P1 Teal](docs/themes/p1-teal.png) | ![P1 Neon](docs/themes/p1-neon.png) |
+
+### Styles classiques (6)
 
 | Motorsport Dark | F1 Broadcast TV | GT3 Carbon |
 | :---: | :---: | :---: |
@@ -160,6 +174,7 @@ Accessible depuis le sélecteur en haut de l'application (**Overlays** / **Tél�
 
 - **`Ctrl + Shift + L`** : Verrouiller / Déverrouiller tous les overlays (en mode verrouillé, tous les clics passent à travers vers iRacing).
 - **`Ctrl + Shift + H`** : Afficher / Masquer tous les overlays.
+- **`Ctrl + Shift + 1..5`** : Basculer instantanément entre vos profils de course (Sprint Lumina, Endurance P1, Qualif GO Fast, Stream OBS, Minimal VR).
 
 ## OBS Studio (Browser Source)
 

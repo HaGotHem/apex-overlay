@@ -199,6 +199,38 @@ function registerIpcHandlers(): void {
     }
   );
 
+  ipcMain.handle('config:applyProfile', (_e, profileId: string) => {
+    const updated = configStore.applyProfile(profileId);
+    syncAllOverlayWindows(updated);
+    broadcastConfigToAll(updated);
+    return updated;
+  });
+
+  ipcMain.handle('config:saveProfile', (_e, name: string, description?: string) => {
+    const updated = configStore.saveProfile(name, description);
+    broadcastConfigToAll(updated);
+    return updated;
+  });
+
+  ipcMain.handle('config:deleteProfile', (_e, profileId: string) => {
+    const updated = configStore.deleteProfile(profileId);
+    broadcastConfigToAll(updated);
+    return updated;
+  });
+
+  ipcMain.handle('config:applyStyleToAll', (_e, sourceId: WidgetId) => {
+    const updated = configStore.applyStyleToAllWidgets(sourceId);
+    broadcastConfigToAll(updated);
+    return updated;
+  });
+
+  ipcMain.handle('config:import', (_e, incoming: Partial<AppConfig>) => {
+    const updated = configStore.importConfig(incoming);
+    syncAllOverlayWindows(updated);
+    broadcastConfigToAll(updated);
+    return updated;
+  });
+
   ipcMain.handle('config:reset', () => {
     const updated = configStore.reset();
     syncAllOverlayWindows(updated);
@@ -240,6 +272,18 @@ function registerShortcuts(): void {
     syncAllOverlayWindows(updated);
     broadcastConfigToAll(updated);
   });
+
+  // Hotkeys Ctrl+Shift+1..5 : changement rapide de profil (Sprint / Endurance / Hotlap / Stream / VR)
+  for (let i = 1; i <= 5; i += 1) {
+    globalShortcut.register(`CommandOrControl+Shift+${i}`, () => {
+      const cur = configStore.get();
+      const target = cur.profiles[i - 1];
+      if (!target) return;
+      const updated = configStore.applyProfile(target.id);
+      syncAllOverlayWindows(updated);
+      broadcastConfigToAll(updated);
+    });
+  }
 }
 
 app.whenReady().then(() => {

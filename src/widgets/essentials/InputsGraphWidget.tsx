@@ -1,6 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { OverlayCard } from '../../components/OverlayCard';
+import { useWidgetTheme } from '../../context/ThemeContext';
+import { hexToRgba } from '../../registry/themes';
 import { formatGear, formatSpeed } from '../../utils/format';
+import { SteeringWheelSvg } from '../shared/overlayPrimitives';
 import type { WidgetProps } from '../types';
 
 export const InputsGraphWidget: React.FC<WidgetProps> = ({
@@ -9,17 +12,43 @@ export const InputsGraphWidget: React.FC<WidgetProps> = ({
   config,
   widgetConfig,
 }) => {
+  const theme = useWidgetTheme();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const s = widgetConfig.settings;
   const showSteering = s.showSteering !== false;
   const showClutch = s.showClutch === true;
   const showGearSpeed = s.showGearSpeed !== false;
+  const showWheel = s.showWheel !== false;
+  const wheelStyle = (String(s.wheelStyle ?? 'gt') === 'formula' ? 'formula' : 'gt') as
+    | 'gt'
+    | 'formula';
+  const showPedalBars = s.showPedalBars !== false;
   const showAbsHighlights = s.showAbsHighlights !== false;
+  const barFillStyleSetting = String(s.barFillStyle ?? 'auto');
   const lineWidth = Number(s.lineWidth ?? 2.2);
   const sampleCount = Number(s.sampleCount ?? 180);
 
   const p = telemetry.player;
   const speed = formatSpeed(p.speedKmh, config.settings.units);
+  const steerDeg = Math.round((p.steeringRad * 180) / Math.PI);
+  const rpmRatio =
+    p.redlineRpm > 0 ? Math.min(1, Math.max(0, p.rpm / p.redlineRpm)) : 0.5;
+
+  const effectiveBarStyle =
+    barFillStyleSetting === 'auto'
+      ? theme.surfaceStyle === 'raised-glass'
+        ? 'glossy'
+        : theme.id === 'lumina-broadcast'
+        ? 'hatched'
+        : 'flat'
+      : barFillStyleSetting;
+
+  const fillClass =
+    effectiveBarStyle === 'glossy'
+      ? 'ov-gloss-bar'
+      : effectiveBarStyle === 'hatched'
+      ? 'ov-hatched-bar'
+      : '';
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -39,7 +68,9 @@ export const InputsGraphWidget: React.FC<WidgetProps> = ({
     const h = rect.height;
     ctx.clearRect(0, 0, w, h);
 
-    ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+    // Reference horizontal guide lines
+    ctx.strokeStyle =
+      theme.mode === 'light' ? 'rgba(15,23,42,0.12)' : 'rgba(148,163,184,0.14)';
     ctx.lineWidth = 1;
     for (let i = 1; i <= 3; i++) {
       const y = (h / 4) * i;
@@ -56,9 +87,10 @@ export const InputsGraphWidget: React.FC<WidgetProps> = ({
 
     const drawLine = (
       getter: (sample: (typeof samples)[number]) => number,
-      color: string,
+      hexColor: string,
       width: number,
-      fillAlpha = 0
+      fillAlpha = 0,
+      strokeAlpha = 1
     ) => {
       ctx.beginPath();
       samples.forEach((sample, i) => {
@@ -67,32 +99,44 @@ export const InputsGraphWidget: React.FC<WidgetProps> = ({
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       });
-      ctx.strokeStyle = color;
+      ctx.strokeStyle = strokeAlpha < 1 ? hexToRgba(hexColor, strokeAlpha) : hexColor;
       ctx.lineWidth = width;
       ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
       ctx.stroke();
 
       if (fillAlpha > 0) {
         ctx.lineTo(startX + (samples.length - 1) * stepX, h);
         ctx.lineTo(startX, h);
         ctx.closePath();
-        ctx.fillStyle = color.replace('1)', `${fillAlpha})`);
+        ctx.fillStyle = hexToRgba(hexColor, fillAlpha);
         ctx.fill();
       }
     };
 
     if (showSteering) {
-      drawLine((sample) => 0.5 + sample.steering * 0.45, 'rgba(148, 163, 184, 0.55)', Math.max(1, lineWidth * 0.6));
+      drawLine(
+        (sample) => 0.5 + sample.steering * 0.44,
+        theme.mode === 'light' ? '#475569' : '#94a3b8',
+        Math.max(1.1, lineWidth * 0.65),
+        0,
+        0.55
+      );
     }
     if (showClutch) {
-      drawLine((sample) => sample.clutch, 'rgba(56, 189, 248, 1)', Math.max(1.2, lineWidth * 0.85));
+      drawLine(
+        (sample) => sample.clutch,
+        theme.palette.clutch,
+        Math.max(1.2, lineWidth * 0.85),
+        0.08
+      );
     }
-    drawLine((sample) => sample.throttle, 'rgba(34, 197, 94, 1)', lineWidth, 0.12);
-    drawLine((sample) => sample.brake, 'rgba(239, 68, 68, 1)', lineWidth + 0.2, 0.14);
+    drawLine((sample) => sample.throttle, theme.palette.throttle, lineWidth, 0.14);
+    drawLine((sample) => sample.brake, theme.palette.brake, lineWidth + 0.2, 0.16);
 
     if (showAbsHighlights) {
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = lineWidth + 0.8;
+      ctx.strokeStyle = theme.palette.warn;
+      ctx.lineWidth = lineWidth + 0.9;
       for (let i = 1; i < samples.length; i++) {
         if (samples[i].abs) {
           const x1 = startX + (i - 1) * stepX;
@@ -106,49 +150,151 @@ export const InputsGraphWidget: React.FC<WidgetProps> = ({
         }
       }
     }
-  }, [telemetry, inputHistory, showSteering, showClutch, showAbsHighlights, lineWidth, sampleCount]);
+  }, [
+    telemetry,
+    inputHistory,
+    showSteering,
+    showClutch,
+    showAbsHighlights,
+    lineWidth,
+    sampleCount,
+    theme.palette,
+    theme.mode,
+  ]);
+
+  const isLight = theme.mode === 'light';
+  const wellBg = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(0,0,0,0.42)';
 
   return (
     <OverlayCard
-      title="Inputs Graph"
+      title="Inputs"
       badge={
-        <div className="flex items-center gap-2 font-mono text-[10px] tabular-nums">
-          <span className="text-emerald-400">T {Math.round(p.throttle * 100)}%</span>
-          <span className="text-red-400">B {Math.round(p.brake * 100)}%</span>
+        <div className="flex items-center gap-2 ov-num text-[10px] font-bold">
+          <span style={{ color: theme.palette.throttle }}>
+            T {Math.round(p.throttle * 100)}%
+          </span>
+          <span style={{ color: theme.palette.brake }}>
+            B {Math.round(p.brake * 100)}%
+          </span>
           {p.absActive && (
-            <span className="px-1 rounded bg-amber-400 text-black font-bold">ABS</span>
+            <span
+              className="px-1 rounded text-[9px] font-black text-black"
+              style={{ backgroundColor: theme.palette.warn }}
+            >
+              ABS
+            </span>
           )}
         </div>
       }
     >
       <div className="w-full h-full flex items-center gap-2.5">
-        <div className="flex-1 h-full relative rounded-lg bg-black/35 border border-white/5 overflow-hidden">
+        {/* Live Telemetry Trace Well */}
+        <div
+          className="flex-1 h-full relative rounded-lg overflow-hidden ov-recessed"
+          style={{ backgroundColor: wellBg }}
+        >
           <canvas ref={canvasRef} className="w-full h-full block" />
         </div>
 
-        {showGearSpeed && (
-          <div className="w-20 h-full flex flex-col justify-between items-center py-0.5 tabular-nums">
-            <div className="text-center leading-none">
-              <div className="text-2xl font-black font-mono text-white">{formatGear(p.gear)}</div>
-              <div className="text-[11px] font-mono text-cyan-300 font-semibold mt-0.5">
-                {speed.value} <span className="text-[9px] text-slate-400">{speed.unit}</span>
+        {/* Vertical Pedal Bars */}
+        {showPedalBars && (
+          <div className="h-full flex items-end gap-1.5 shrink-0 py-0.5 ov-num">
+            {showClutch && (
+              <div className="flex flex-col items-center h-full justify-end gap-0.5 w-3.5">
+                <div
+                  className="w-full flex-1 rounded-[3px] overflow-hidden flex items-end ov-recessed"
+                  style={{ backgroundColor: wellBg }}
+                >
+                  <div
+                    className={`w-full ${fillClass}`}
+                    style={{
+                      height: `${Math.round(p.clutch * 100)}%`,
+                      backgroundColor: theme.palette.clutch,
+                    }}
+                  />
+                </div>
+                <span className="text-[8px] font-bold" style={{ color: theme.palette.clutch }}>
+                  C
+                </span>
               </div>
+            )}
+
+            <div className="flex flex-col items-center h-full justify-end gap-0.5 w-4">
+              <div
+                className="w-full flex-1 rounded-[3px] overflow-hidden flex items-end ov-recessed"
+                style={{ backgroundColor: wellBg }}
+              >
+                <div
+                  className={`w-full ${fillClass}`}
+                  style={{
+                    height: `${Math.round(p.brake * 100)}%`,
+                    backgroundColor: p.absActive ? theme.palette.warn : theme.palette.brake,
+                  }}
+                />
+              </div>
+              <span className="text-[8px] font-bold" style={{ color: theme.palette.brake }}>
+                B
+              </span>
             </div>
 
-            <div className="flex items-end gap-1.5 h-12 w-full justify-center">
-              <div className="w-3 h-full bg-white/10 rounded-sm overflow-hidden flex items-end">
+            <div className="flex flex-col items-center h-full justify-end gap-0.5 w-4">
+              <div
+                className="w-full flex-1 rounded-[3px] overflow-hidden flex items-end ov-recessed"
+                style={{ backgroundColor: wellBg }}
+              >
                 <div
-                  className={`w-full ${p.absActive ? 'bg-amber-400' : 'bg-red-500'}`}
-                  style={{ height: `${Math.round(p.brake * 100)}%` }}
+                  className={`w-full ${fillClass}`}
+                  style={{
+                    height: `${Math.round(p.throttle * 100)}%`,
+                    backgroundColor: theme.palette.throttle,
+                  }}
                 />
               </div>
-              <div className="w-3 h-full bg-white/10 rounded-sm overflow-hidden flex items-end">
-                <div
-                  className="w-full bg-emerald-500"
-                  style={{ height: `${Math.round(p.throttle * 100)}%` }}
-                />
-              </div>
+              <span className="text-[8px] font-bold" style={{ color: theme.palette.throttle }}>
+                T
+              </span>
             </div>
+          </div>
+        )}
+
+        {/* Gear + Speed pod */}
+        {showGearSpeed && (
+          <div className="w-16 h-full flex flex-col justify-center items-center shrink-0 ov-num leading-none">
+            <div
+              className="text-[28px] font-black leading-none"
+              style={{
+                color:
+                  theme.id === 'lumina-broadcast'
+                    ? '#facc15'
+                    : isLight
+                    ? '#0f172a'
+                    : '#ffffff',
+              }}
+            >
+              {formatGear(p.gear)}
+            </div>
+            <div
+              className="text-[12px] font-extrabold mt-1"
+              style={{ color: theme.palette.speed }}
+            >
+              {speed.value}
+            </div>
+            <div className="text-[8px] uppercase tracking-wider text-slate-400 mt-0.5">
+              {speed.unit}
+            </div>
+          </div>
+        )}
+
+        {/* Steering Wheel Icon */}
+        {showWheel && (
+          <div className="flex flex-col items-center justify-center shrink-0 pr-0.5">
+            <SteeringWheelSvg
+              angleDeg={steerDeg}
+              style={wheelStyle}
+              accentColor={theme.accentColor}
+              rpmRatio={rpmRatio}
+              size={52}
+            />
           </div>
         )}
       </div>

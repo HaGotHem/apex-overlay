@@ -4,8 +4,10 @@ import {
   Box,
   Check,
   Copy,
+  CopyCheck,
   Eye,
   EyeOff,
+  FolderKanban,
   Gauge,
   Layers,
   Lock,
@@ -15,7 +17,6 @@ import {
   Search,
   Sliders,
   Unlock,
-  Volume2,
 } from 'lucide-react';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { useTelemetry } from '../hooks/useTelemetry';
@@ -27,20 +28,58 @@ import {
   WIDGET_MAP,
   WIDGET_REGISTRY,
 } from '../registry/widgets';
-import type { WidgetId, WidgetOptionDef } from '../types/overlay';
+import type { SurfaceStyle, ThemeId, WidgetId, WidgetOptionDef } from '../types/overlay';
+import { ColumnsEditor } from './ColumnsEditor';
+import { ProfilesTab } from './ProfilesTab';
+import { StyleStudioTab } from './StyleStudioTab';
 import { TelemetryStudio } from './telemetry/TelemetryStudio';
 import { WidgetRenderer } from './WidgetRenderer';
 
 const ACCENT_PRESETS = [
+  '#facc15',
+  '#4DE95F',
+  '#2b6bff',
+  '#ff7a3c',
+  '#1fc8b4',
+  '#c75bff',
   '#00d4ff',
   '#e10600',
-  '#facc15',
-  '#22c55e',
-  '#ec4899',
-  '#3b82f6',
-  '#a855f7',
-  '#f97316',
 ];
+
+type PreviewBackdrop = 'track' | 'dark' | 'day' | 'checker';
+
+function getBackdropStyle(backdrop: PreviewBackdrop): React.CSSProperties {
+  if (backdrop === 'track') {
+    return {
+      backgroundImage: [
+        'radial-gradient(ellipse 80% 55% at 50% 18%, rgba(56, 189, 248, 0.24), transparent 60%)',
+        'radial-gradient(ellipse 65% 45% at 22% 78%, rgba(34, 197, 94, 0.16), transparent 55%)',
+        'radial-gradient(ellipse 60% 45% at 80% 80%, rgba(239, 68, 68, 0.14), transparent 55%)',
+        'linear-gradient(180deg, #1b2434 0%, #161b24 38%, #1e2128 62%, #0e1015 100%)',
+      ].join(', '),
+    };
+  }
+  if (backdrop === 'day') {
+    return {
+      backgroundImage:
+        'linear-gradient(180deg, #93c5fd 0%, #cbd5e1 44%, #64748b 46%, #475569 100%)',
+    };
+  }
+  if (backdrop === 'checker') {
+    return {
+      backgroundColor: '#1a1f29',
+      backgroundImage:
+        'linear-gradient(45deg, #242b38 25%, transparent 25%), linear-gradient(-45deg, #242b38 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #242b38 75%), linear-gradient(-45deg, transparent 75%, #242b38 75%)',
+      backgroundSize: '24px 24px',
+      backgroundPosition: '0 0, 0 12px, 12px -12px, -12px 0px',
+    };
+  }
+  return {
+    backgroundImage:
+      'radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px)',
+    backgroundSize: '20px 20px',
+  };
+}
 
 export const ControlPanel: React.FC = () => {
   const urlPort = useMemo(() => {
@@ -53,21 +92,40 @@ export const ControlPanel: React.FC = () => {
     return undefined;
   }, []);
 
-  const { config: baseConfig, iracingConnected, updateSettings, updateWidget, resetLayout } = useAppConfig();
+  const {
+    config: baseConfig,
+    iracingConnected,
+    updateSettings,
+    updateWidget,
+    applyProfile,
+    saveProfile,
+    deleteProfile,
+    applyStyleToAllWidgets,
+    importConfig,
+    resetLayout,
+  } = useAppConfig();
   const effectivePort = urlPort ?? baseConfig.settings.serverPort;
   const { telemetry, inputHistory, wsConnected, remoteConfig } = useTelemetry(effectivePort);
   const config = !window.apexAPI && remoteConfig ? remoteConfig : baseConfig;
   const [selectedId, setSelectedId] = useState<WidgetId>('standings');
-  const [inspectorTab, setInspectorTab] = useState<'widget' | 'theme'>('widget');
+  const [inspectorTab, setInspectorTab] = useState<'widget' | 'theme' | 'profiles'>('widget');
+  const [backdrop, setBackdrop] = useState<PreviewBackdrop>('track');
   const [activeView, setActiveView] = useState<'overlays' | 'telemetry'>(() =>
     new URLSearchParams(window.location.search).get('view') === 'telemetry' ? 'telemetry' : 'overlays'
   );
   const [search, setSearch] = useState('');
   const [copiedObs, setCopiedObs] = useState(false);
+  const [appliedAllStyle, setAppliedAllStyle] = useState(false);
 
   const selectedMeta = WIDGET_MAP[selectedId];
   const selectedCfg = config.widgets[selectedId];
-  const activeTheme = THEME_PRESETS[config.settings.themeId] ?? THEME_PRESETS['motorsport-dark'];
+  const activeTheme = THEME_PRESETS[config.settings.themeId] ?? THEME_PRESETS['lumina-broadcast'];
+
+  const handleApplyStyleToAll = () => {
+    applyStyleToAllWidgets(selectedId);
+    setAppliedAllStyle(true);
+    setTimeout(() => setAppliedAllStyle(false), 1800);
+  };
 
   const activeCount = useMemo(
     () => Object.values(config.widgets).filter((w) => w.enabled).length,
@@ -238,30 +296,46 @@ export const ControlPanel: React.FC = () => {
       );
     }
 
+    if (opt.type === 'columns') {
+      return (
+        <ColumnsEditor
+          key={opt.key}
+          label={opt.label}
+          hint={opt.hint}
+          value={rawVal}
+          choices={opt.choices}
+          onChange={(nextCsv) =>
+            updateWidget(selectedId, {
+              settings: { [opt.key]: nextCsv },
+            })
+          }
+        />
+      );
+    }
+
     return null;
   };
 
   return (
     <div className="w-full h-full flex flex-col bg-[#07090d] text-slate-100 overflow-hidden">
       {/* Top Bar */}
-      <header className="h-14 shrink-0 border-b border-white/10 bg-[#0b0e14] px-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="h-14 shrink-0 border-b border-white/10 bg-[#0b0e14] px-3.5 flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div
             className="w-8 h-8 rounded-lg flex items-center justify-center font-black text-slate-950 shadow-lg shrink-0"
             style={{ backgroundColor: config.settings.accentColor }}
           >
             <Gauge className="w-5 h-5" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 overflow-hidden shrink">
             <div className="flex items-center gap-2">
-              <h1 className="text-sm font-black tracking-wide text-white">ApexOverlay</h1>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-cyan-300 whitespace-nowrap">
+              <h1 className="text-sm font-black tracking-wide text-white truncate">ApexOverlay</h1>
+              <span className="hidden 2xl:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-cyan-300 whitespace-nowrap">
                 {WIDGET_REGISTRY.length} WIDGETS · {activeTheme.name.toUpperCase()}
               </span>
             </div>
             <div className="text-[11px] text-slate-400 truncate">
-              {activeCount} actif{activeCount > 1 ? 's' : ''} ·{' '}
-              <span className="font-mono text-slate-300">Ctrl+Shift+L / H</span>
+              {activeCount} actif{activeCount > 1 ? 's' : ''} · {activeTheme.name}
             </div>
           </div>
 
@@ -269,7 +343,7 @@ export const ControlPanel: React.FC = () => {
           <div className="flex items-center rounded-lg bg-white/[0.04] border border-white/10 p-0.5 text-xs ml-1 shrink-0">
             <button
               onClick={() => setActiveView('overlays')}
-              className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+              className={`px-2 py-1 rounded-md font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                 activeView === 'overlays'
                   ? 'bg-cyan-500/25 text-cyan-300 border border-cyan-400/30'
                   : 'text-slate-400 hover:text-white border border-transparent'
@@ -280,7 +354,7 @@ export const ControlPanel: React.FC = () => {
             </button>
             <button
               onClick={() => setActiveView('telemetry')}
-              className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+              className={`px-2 py-1 rounded-md font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                 activeView === 'telemetry'
                   ? 'bg-indigo-500/25 text-indigo-300 border border-indigo-400/30'
                   : 'text-slate-400 hover:text-white border border-transparent'
@@ -294,20 +368,37 @@ export const ControlPanel: React.FC = () => {
 
         {/* Center/Right Controls */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {/* Quick Theme Toggle Button */}
+          {/* Quick Profile Switcher */}
+          {activeView === 'overlays' && (
+            <select
+              value={config.activeProfileId}
+              onChange={(e) => applyProfile(e.target.value)}
+              title="Changer rapidement de profil (Ctrl+Shift+1..5)"
+              className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-white/[0.05] border border-white/10 text-slate-200 focus:outline-none focus:border-cyan-400 max-w-[140px]"
+            >
+              {config.profiles.map((p, idx) => (
+                <option key={p.id} value={p.id} className="bg-[#0b0e14]">
+                  {idx < 5 ? `[${idx + 1}] ` : ''}
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {/* Quick Style Studio Toggle Button */}
           {activeView === 'overlays' && (
             <button
               onClick={() =>
                 setInspectorTab((t) => (t === 'theme' ? 'widget' : 'theme'))
               }
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border whitespace-nowrap transition-colors ${
+              className={`px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border whitespace-nowrap transition-colors ${
                 inspectorTab === 'theme'
                   ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-300'
                   : 'bg-white/[0.05] border-white/10 text-slate-200 hover:bg-white/10'
               }`}
             >
               <Palette className="w-3.5 h-3.5" />
-              Thèmes
+              Styles
             </button>
           )}
 
@@ -315,18 +406,18 @@ export const ControlPanel: React.FC = () => {
           <div className="flex items-center rounded-lg bg-white/[0.04] border border-white/10 p-0.5 text-xs">
             <button
               onClick={() => updateSettings({ mode: 'auto' })}
-              className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1.5 transition-colors ${
+              className={`px-2 py-1 rounded-md font-semibold flex items-center gap-1 transition-colors whitespace-nowrap ${
                 config.settings.mode === 'auto'
                   ? 'bg-emerald-500/25 text-emerald-300'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
               <Radio className="w-3.5 h-3.5" />
-              iRacing Live
+              Live
             </button>
             <button
               onClick={() => updateSettings({ mode: 'demo' })}
-              className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1.5 transition-colors ${
+              className={`px-2 py-1 rounded-md font-semibold flex items-center gap-1 transition-colors whitespace-nowrap ${
                 config.settings.mode === 'demo'
                   ? 'bg-cyan-500/25 text-cyan-300'
                   : 'text-slate-400 hover:text-white'
@@ -339,7 +430,7 @@ export const ControlPanel: React.FC = () => {
 
           {/* Connection pill */}
           <div
-            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-mono flex items-center gap-1.5 ${
+            className={`px-2 py-1.5 rounded-lg border text-[11px] font-mono flex items-center gap-1.5 whitespace-nowrap ${
               config.settings.mode === 'demo'
                 ? 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300'
                 : iracingConnected
@@ -357,21 +448,21 @@ export const ControlPanel: React.FC = () => {
               }`}
             />
             {config.settings.mode === 'demo'
-              ? 'Démo Spa 30Hz'
+              ? 'Démo 30Hz'
               : iracingConnected
-              ? 'iRacing Connecté'
-              : 'En attente iRacing'}
+              ? 'Connecté'
+              : 'Attente iR'}
           </div>
 
           {/* Lock / Unlock */}
           <button
             onClick={() => updateSettings({ locked: !config.settings.locked })}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border transition-colors ${
+            className={`px-2 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 border whitespace-nowrap transition-colors ${
               config.settings.locked
                 ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
                 : 'bg-amber-500/20 border-amber-500/40 text-amber-300'
             }`}
-            title="Verrouiller / déverrouiller les overlays (click-through)"
+            title="Verrouiller / déverrouiller les overlays (click-through · Ctrl+Shift+L)"
           >
             {config.settings.locked ? (
               <>
@@ -379,7 +470,7 @@ export const ControlPanel: React.FC = () => {
               </>
             ) : (
               <>
-                <Unlock className="w-3.5 h-3.5" /> Déplacement libre
+                <Unlock className="w-3.5 h-3.5" /> Déverrouillé
               </>
             )}
           </button>
@@ -387,11 +478,12 @@ export const ControlPanel: React.FC = () => {
           {/* Show / Hide */}
           <button
             onClick={() => updateSettings({ overlaysVisible: !config.settings.overlaysVisible })}
-            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border transition-colors ${
+            className={`px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 border whitespace-nowrap transition-colors ${
               config.settings.overlaysVisible
                 ? 'bg-white/[0.06] border-white/15 text-slate-200 hover:bg-white/10'
                 : 'bg-rose-500/20 border-rose-500/40 text-rose-300'
             }`}
+            title="Afficher / masquer les overlays (Ctrl+Shift+H)"
           >
             {config.settings.overlaysVisible ? (
               <>
@@ -411,7 +503,7 @@ export const ControlPanel: React.FC = () => {
                 units: config.settings.units === 'metric' ? 'imperial' : 'metric',
               })
             }
-            className="px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-white/[0.05] border border-white/10 text-slate-300 hover:text-white"
+            className="px-2 py-1.5 rounded-lg text-xs font-mono font-bold bg-white/[0.05] border border-white/10 text-slate-300 hover:text-white"
             title="Changer les unités (Métrique / Impérial)"
           >
             {config.settings.units === 'metric' ? 'KM/H' : 'MPH'}
@@ -550,15 +642,36 @@ export const ControlPanel: React.FC = () => {
 
           <div
             className="flex-1 min-h-0 flex items-center justify-center p-8 overflow-auto relative"
-            style={{
-              backgroundImage:
-                'radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px)',
-              backgroundSize: '20px 20px',
-            }}
+            style={getBackdropStyle(backdrop)}
           >
+            {/* Preview Backdrop Switcher (test glassmorphism & contrast live) */}
+            <div className="absolute top-3 right-4 flex items-center gap-1 rounded-lg bg-black/55 backdrop-blur-md border border-white/10 p-1 text-[10px] z-10">
+              {(
+                [
+                  { id: 'track', label: 'Piste' },
+                  { id: 'dark', label: 'Sombre' },
+                  { id: 'day', label: 'Jour' },
+                  { id: 'checker', label: 'Transp.' },
+                ] as Array<{ id: PreviewBackdrop; label: string }>
+              ).map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => setBackdrop(b.id)}
+                  className={`px-2 py-0.5 rounded font-semibold transition-colors ${
+                    backdrop === b.id
+                      ? 'bg-cyan-500/30 text-cyan-200 border border-cyan-400/40'
+                      : 'text-slate-400 hover:text-white border border-transparent'
+                  }`}
+                >
+                  {b.label}
+                </button>
+              ))}
+            </div>
+
             {telemetry ? (
               <div
-                className="relative shadow-2xl transition-all"
+                className="relative transition-all"
                 style={{
                   width: Math.min(820, selectedCfg.width),
                   height: Math.min(520, selectedCfg.height),
@@ -582,7 +695,7 @@ export const ControlPanel: React.FC = () => {
               </div>
             )}
 
-            <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-[11px] font-mono text-slate-500 pointer-events-none">
+            <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-[11px] font-mono text-slate-400/80 pointer-events-none">
               <span>
                 Circuit : {telemetry?.session.trackName ?? '--'} · Voiture :{' '}
                 {telemetry?.player.carName ?? '--'}
@@ -594,13 +707,13 @@ export const ControlPanel: React.FC = () => {
           </div>
         </main>
 
-        {/* Right Inspector: Tabbed Widget Customization & Global Themes */}
-        <aside className="w-[336px] shrink-0 border-l border-white/10 bg-[#090c11] flex flex-col overflow-hidden">
+        {/* Right Inspector: Tabbed Widget Customization, Style Studio & Profiles */}
+        <aside className="w-[348px] shrink-0 border-l border-white/10 bg-[#090c11] flex flex-col overflow-hidden">
           {/* Inspector Switch Tabs */}
-          <div className="grid grid-cols-2 p-2 gap-1.5 border-b border-white/10 bg-[#0b0e14] shrink-0">
+          <div className="grid grid-cols-3 p-2 gap-1 border-b border-white/10 bg-[#0b0e14] shrink-0">
             <button
               onClick={() => setInspectorTab('widget')}
-              className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+              className={`py-2 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors ${
                 inspectorTab === 'widget'
                   ? 'bg-white/10 text-white border border-white/15'
                   : 'text-slate-400 hover:text-white'
@@ -611,241 +724,141 @@ export const ControlPanel: React.FC = () => {
             </button>
             <button
               onClick={() => setInspectorTab('theme')}
-              className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+              className={`py-2 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors ${
                 inspectorTab === 'theme'
                   ? 'bg-white/10 text-white border border-white/15'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
               <Palette className="w-3.5 h-3.5 text-amber-400" />
-              Thème global
+              Style
+            </button>
+            <button
+              onClick={() => setInspectorTab('profiles')}
+              className={`py-2 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors ${
+                inspectorTab === 'profiles'
+                  ? 'bg-white/10 text-white border border-white/15'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <FolderKanban className="w-3.5 h-3.5 text-emerald-400" />
+              Profils
             </button>
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {inspectorTab === 'theme' ? (
-              <>
-                {/* 6 Global Theme Presets */}
-                <div className="space-y-2">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Thèmes visuels (tous les widgets)
-                  </div>
-                  <div className="grid grid-cols-1 gap-2">
-                    {THEME_LIST.map((preset) => {
-                      const active = config.settings.themeId === preset.id;
-                      return (
-                        <button
-                          key={preset.id}
-                          onClick={() =>
-                            updateSettings({
-                              themeId: preset.id,
-                              accentColor: preset.defaultAccent,
-                              borderRadius: preset.defaultRadius,
-                            })
-                          }
-                          className={`text-left rounded-xl p-2.5 border transition-all flex items-center gap-3 ${
-                            active
-                              ? 'border-cyan-400 bg-cyan-500/10'
-                              : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]'
-                          }`}
-                        >
-                          <div
-                            className="w-10 h-10 rounded-lg border shrink-0 flex items-center justify-center"
-                            style={{
-                              backgroundColor: `rgb(${preset.bgRgb})`,
-                              borderColor: preset.borderColor,
-                              borderRadius: `${preset.defaultRadius}px`,
-                            }}
-                          >
-                            <span
-                              className="w-4 h-4 rounded-full"
-                              style={{ backgroundColor: preset.defaultAccent }}
-                            />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="text-xs font-bold text-white flex items-center justify-between">
-                              <span>{preset.name}</span>
-                              {active && (
-                                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300">
-                                  ACTIF
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[10px] text-slate-400 leading-snug mt-0.5">
-                              {preset.description}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Global Appearance Controls */}
-                <div className="space-y-3 rounded-xl bg-white/[0.03] border border-white/10 p-3">
-                  <div className="text-[11px] font-semibold text-slate-400">
-                    Style global partagé
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs mb-1.5">
-                      <span className="text-slate-300">Couleur d’accent globale</span>
-                      <input
-                        type="color"
-                        value={config.settings.accentColor}
-                        onChange={(e) => updateSettings({ accentColor: e.target.value })}
-                        className="w-6 h-5 bg-transparent border border-white/15 rounded cursor-pointer"
-                      />
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {ACCENT_PRESETS.map((c) => (
-                        <button
-                          key={c}
-                          onClick={() => updateSettings({ accentColor: c })}
-                          className={`w-6 h-6 rounded-full border-2 transition-transform ${
-                            config.settings.accentColor === c
-                              ? 'border-white scale-110'
-                              : 'border-transparent opacity-75 hover:opacity-100'
-                          }`}
-                          style={{ backgroundColor: c }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="text-slate-300">Rayon des coins</span>
-                      <span className="font-mono text-cyan-300">
-                        {config.settings.borderRadius}px
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={20}
-                      step={1}
-                      value={config.settings.borderRadius}
-                      onChange={(e) =>
-                        updateSettings({ borderRadius: Number(e.target.value) })
-                      }
-                      className="w-full accent-cyan-400"
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-300">Taille texte globale</span>
-                    <div className="flex rounded-lg bg-black/40 border border-white/10 p-0.5 font-mono">
-                      {(['sm', 'md', 'lg'] as const).map((sz) => (
-                        <button
-                          key={sz}
-                          onClick={() => updateSettings({ fontSize: sz })}
-                          className={`px-2 py-0.5 rounded uppercase text-[10px] font-bold ${
-                            config.settings.fontSize === sz
-                              ? 'bg-cyan-500 text-slate-950'
-                              : 'text-slate-400 hover:text-white'
-                          }`}
-                        >
-                          {sz}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <label className="flex items-center justify-between text-xs cursor-pointer">
-                    <span className="text-slate-300">Afficher les en-têtes</span>
-                    <input
-                      type="checkbox"
-                      checked={config.settings.showHeaders}
-                      onChange={(e) => updateSettings({ showHeaders: e.target.checked })}
-                      className="accent-cyan-400 w-4 h-4"
-                    />
-                  </label>
-
-                  <label className="flex items-center justify-between text-xs cursor-pointer">
-                    <span className="text-slate-300">Flou glassmorphism (Blur)</span>
-                    <input
-                      type="checkbox"
-                      checked={config.settings.blurEnabled}
-                      onChange={(e) => updateSettings({ blurEnabled: e.target.checked })}
-                      className="accent-cyan-400 w-4 h-4"
-                    />
-                  </label>
-                </div>
-
-                {/* Spotter & Crew Chief Voice Global Settings */}
-                <div className="space-y-3 rounded-xl bg-white/[0.03] border border-white/10 p-3">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300">
-                    <Volume2 className="w-3.5 h-3.5" />
-                    Voix Spotter &amp; Crew Chief (TTS local)
-                  </div>
-
-                  <label className="flex items-center justify-between text-xs cursor-pointer">
-                    <span className="text-slate-300">Activer annonces vocales</span>
-                    <input
-                      type="checkbox"
-                      checked={config.settings.spotterVoiceEnabled}
-                      onChange={(e) =>
-                        updateSettings({ spotterVoiceEnabled: e.target.checked })
-                      }
-                      className="accent-emerald-400 w-4 h-4"
-                    />
-                  </label>
-
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-300">Langue radio</span>
-                    <select
-                      value={config.settings.voiceLanguage}
-                      onChange={(e) =>
-                        updateSettings({ voiceLanguage: e.target.value as 'fr' | 'en' })
-                      }
-                      className="px-2 py-1 rounded bg-black/50 border border-white/10 text-slate-100"
-                    >
-                      <option value="fr" className="bg-[#0b0e14]">Français</option>
-                      <option value="en" className="bg-[#0b0e14]">English</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="text-slate-300">Volume voix</span>
-                      <span className="font-mono text-slate-200">
-                        {Math.round(config.settings.voiceVolume * 100)}%
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      value={config.settings.voiceVolume}
-                      onChange={(e) =>
-                        updateSettings({ voiceVolume: Number(e.target.value) })
-                      }
-                      className="w-full accent-emerald-400"
-                    />
-                  </div>
-                </div>
-              </>
+              <StyleStudioTab config={config} updateSettings={updateSettings} />
+            ) : inspectorTab === 'profiles' ? (
+              <ProfilesTab
+                config={config}
+                applyProfile={applyProfile}
+                saveProfile={saveProfile}
+                deleteProfile={deleteProfile}
+                importConfig={importConfig}
+              />
             ) : (
               <>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div className="text-xs font-bold uppercase tracking-wider text-slate-300 truncate">
                     {selectedMeta.name}
                   </div>
                   <button
                     onClick={handleResetSelectedWidget}
-                    className="text-[10px] font-semibold px-2 py-1 rounded bg-white/[0.05] hover:bg-white/10 border border-white/10 text-slate-300 flex items-center gap-1"
+                    className="text-[10px] font-semibold px-2 py-1 rounded bg-white/[0.05] hover:bg-white/10 border border-white/10 text-slate-300 flex items-center gap-1 shrink-0"
                     title="Réinitialiser ce widget aux valeurs par défaut"
                   >
-                    <RotateCcw className="w-3 h-3" /> Réinitialiser
+                    <RotateCcw className="w-3 h-3" /> Défaut
                   </button>
                 </div>
 
                 {/* Universal Per-Widget Appearance Overrides */}
                 <div className="space-y-3 rounded-xl bg-white/[0.03] border border-white/10 p-3">
-                  <div className="text-[11px] font-semibold text-slate-400">
-                    Apparence du widget
+                  <div className="flex items-center justify-between">
+                    <div className="text-[11px] font-semibold text-slate-400">
+                      Apparence du widget
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleApplyStyleToAll}
+                      className="text-[10px] font-semibold px-2 py-0.5 rounded bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-300 flex items-center gap-1 transition-colors"
+                      title="Copier le thème, surface, opacité, police et en-tête de ce widget vers tous les autres"
+                    >
+                      {appliedAllStyle ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-400" /> Appliqué !
+                        </>
+                      ) : (
+                        <>
+                          <CopyCheck className="w-3 h-3" /> Copier à tous
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Per-widget Theme Override */}
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-300 shrink-0">Thème propre</span>
+                    <select
+                      value={selectedCfg.themeOverride ?? ''}
+                      onChange={(e) =>
+                        updateWidget(selectedId, {
+                          themeOverride: e.target.value as ThemeId | '',
+                        })
+                      }
+                      className="px-2 py-1 rounded bg-black/50 border border-white/10 text-slate-100 text-[11px] max-w-[175px]"
+                    >
+                      <option value="" className="bg-[#0b0e14]">Hériter du global</option>
+                      {THEME_LIST.map((t) => (
+                        <option key={t.id} value={t.id} className="bg-[#0b0e14]">
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Per-widget Surface Override */}
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-300 shrink-0">Surface</span>
+                    <select
+                      value={selectedCfg.surfaceOverride ?? 'inherit'}
+                      onChange={(e) =>
+                        updateWidget(selectedId, {
+                          surfaceOverride: e.target.value as SurfaceStyle | 'inherit',
+                        })
+                      }
+                      className="px-2 py-1 rounded bg-black/50 border border-white/10 text-slate-100 text-[11px] max-w-[175px]"
+                    >
+                      <option value="inherit" className="bg-[#0b0e14]">Hériter du global</option>
+                      <option value="raised-glass" className="bg-[#0b0e14]">Liquid Glass (GO Fast)</option>
+                      <option value="bordered" className="bg-[#0b0e14]">Mat encadré (RaceLab)</option>
+                      <option value="flat" className="bg-[#0b0e14]">Ardoise dense (P1Doks)</option>
+                      <option value="minimal" className="bg-[#0b0e14]">Minimal transparent</option>
+                    </select>
+                  </div>
+
+                  {/* Per-widget Custom Background Color */}
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-300">Fond perso</span>
+                    <div className="flex items-center gap-1.5">
+                      {selectedCfg.bgColorOverride && (
+                        <button
+                          type="button"
+                          onClick={() => updateWidget(selectedId, { bgColorOverride: '' })}
+                          className="text-[10px] text-cyan-300 hover:underline"
+                        >
+                          Hériter
+                        </button>
+                      )}
+                      <input
+                        type="color"
+                        value={selectedCfg.bgColorOverride || '#181a1f'}
+                        onChange={(e) =>
+                          updateWidget(selectedId, { bgColorOverride: e.target.value })
+                        }
+                        className="w-6 h-5 bg-transparent border border-white/15 rounded cursor-pointer"
+                      />
+                    </div>
                   </div>
 
                   <div>
@@ -947,22 +960,41 @@ export const ControlPanel: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Header Override */}
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-300">En-tête</span>
-                    <select
-                      value={selectedCfg.headerMode ?? 'inherit'}
-                      onChange={(e) =>
-                        updateWidget(selectedId, {
-                          headerMode: e.target.value as 'inherit' | 'show' | 'hide',
-                        })
-                      }
-                      className="px-2 py-1 rounded bg-black/50 border border-white/10 text-slate-100 text-[11px]"
-                    >
-                      <option value="inherit" className="bg-[#0b0e14]">Suivre thème</option>
-                      <option value="show" className="bg-[#0b0e14]">Toujours afficher</option>
-                      <option value="hide" className="bg-[#0b0e14]">Toujours masquer</option>
-                    </select>
+                  {/* Header & Footer Overrides */}
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[11px] text-slate-400">En-tête</span>
+                      <select
+                        value={selectedCfg.headerMode ?? 'inherit'}
+                        onChange={(e) =>
+                          updateWidget(selectedId, {
+                            headerMode: e.target.value as 'inherit' | 'show' | 'hide',
+                          })
+                        }
+                        className="px-2 py-1 rounded bg-black/50 border border-white/10 text-slate-100 text-[11px]"
+                      >
+                        <option value="inherit" className="bg-[#0b0e14]">Auto</option>
+                        <option value="show" className="bg-[#0b0e14]">Afficher</option>
+                        <option value="hide" className="bg-[#0b0e14]">Masquer</option>
+                      </select>
+                    </label>
+
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[11px] text-slate-400">Pied de page</span>
+                      <select
+                        value={selectedCfg.footerMode ?? 'inherit'}
+                        onChange={(e) =>
+                          updateWidget(selectedId, {
+                            footerMode: e.target.value as 'inherit' | 'show' | 'hide',
+                          })
+                        }
+                        className="px-2 py-1 rounded bg-black/50 border border-white/10 text-slate-100 text-[11px]"
+                      >
+                        <option value="inherit" className="bg-[#0b0e14]">Auto</option>
+                        <option value="show" className="bg-[#0b0e14]">Afficher</option>
+                        <option value="hide" className="bg-[#0b0e14]">Masquer</option>
+                      </select>
+                    </label>
                   </div>
 
                   {/* Border Radius Override */}

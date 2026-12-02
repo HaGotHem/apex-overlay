@@ -28,12 +28,12 @@ export const OverlayWindowShell: React.FC<OverlayWindowShellProps> = ({
     return null;
   }
 
-  // Hide widget when off-track if configured and locked
+  // Hide widget when off-track if configured (globally or per-widget) and locked
   if (
     !unlocked &&
     telemetry &&
     telemetry.connected &&
-    widgetConfig.showWhenOffTrack === false &&
+    (config.settings.hideWhenNotDriving || widgetConfig.showWhenOffTrack === false) &&
     !telemetry.session.isOnTrack
   ) {
     return null;

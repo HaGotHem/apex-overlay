@@ -231,12 +231,20 @@ async function runCapture(): Promise<void> {
     console.log(`[Capture] Widget ${meta.id} (${size.width}x${size.height})`);
   }
 
-  // 2. Capture all 6 global themes using Standings widget
+  // 2. Capture all 13 global themes using Standings widget
   currentContext = 'theme';
   for (const preset of THEME_LIST) {
     config.settings.themeId = preset.id;
     config.settings.accentColor = preset.defaultAccent;
     config.settings.borderRadius = preset.defaultRadius;
+    config.settings.monoNumbers = preset.defaultMonoNumbers;
+    config.settings.surfaceStyle = 'theme';
+    config.settings.classBarStyle = 'theme';
+    config.settings.badgeStyle = 'theme';
+    config.settings.playerRowStyle = 'theme';
+    config.settings.fontFamily = 'theme';
+    config.settings.customBgColor = '';
+    config.settings.playerHighlightColor = '';
     server.broadcastConfig(config);
 
     const url = `http://127.0.0.1:${CAPTURE_PORT}/?theme=${preset.id}#/overlay/standings?obs=1&port=${CAPTURE_PORT}`;
@@ -245,9 +253,17 @@ async function runCapture(): Promise<void> {
   }
 
   // Restore default theme for Control Panel shot
-  config.settings.themeId = 'motorsport-dark';
-  config.settings.accentColor = '#00d4ff';
-  config.settings.borderRadius = 12;
+  config.settings.themeId = 'lumina-broadcast';
+  config.settings.accentColor = '#facc15';
+  config.settings.borderRadius = 8;
+  config.settings.monoNumbers = false;
+  config.settings.surfaceStyle = 'theme';
+  config.settings.classBarStyle = 'theme';
+  config.settings.badgeStyle = 'theme';
+  config.settings.playerRowStyle = 'theme';
+  config.settings.fontFamily = 'theme';
+  config.settings.customBgColor = '';
+  config.settings.playerHighlightColor = '';
   server.broadcastConfig(config);
 
   // 3. Capture Control Panel

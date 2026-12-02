@@ -1,10 +1,27 @@
 export type ThemeId =
+  // Nouveaux styles Pro (inspirés RaceLab Lumina, GO Fast Liquid Glass, P1Doks)
+  | 'lumina-broadcast'
+  | 'liquid-glass'
+  | 'p1-engineering'
+  | 'p1-carbon'
+  | 'p1-ember'
+  | 'p1-teal'
+  | 'p1-neon'
+  // Styles classiques conservés
   | 'motorsport-dark'
   | 'f1-broadcast'
   | 'gt3-cockpit'
   | 'cyber-neon'
   | 'minimal-transparent'
   | 'high-contrast-day';
+
+export type SurfaceStyle = 'raised-glass' | 'bordered' | 'flat' | 'minimal';
+export type ClassBarStyle = 'slanted-glow' | 'vertical-bar' | 'smoked-tab' | 'pill';
+export type BadgeStyle = 'split-pill' | 'solid-pill' | 'glass-chip' | 'compact';
+export type PlayerRowStyle = 'gold-tint' | 'accent-gradient' | 'emerald-glass' | 'accent-tint';
+export type FontFamilyId = 'inter' | 'onest' | 'jakarta' | 'archivo' | 'jetbrains';
+export type ColorblindMode = 'none' | 'deuteranopia' | 'protanopia' | 'tritanopia';
+export type DensityMode = 'compact' | 'normal' | 'relaxed';
 
 export type WidgetCategory =
   | 'essentials'
@@ -72,12 +89,19 @@ export type WidgetId =
   | 'stream-counters'
   | 'garage-cover';
 
+export interface ColumnChoiceDef {
+  id: string;
+  label: string;
+  defaultVisible?: boolean;
+}
+
 export type WidgetOptionDef =
   | { key: string; label: string; type: 'boolean'; hint?: string }
   | { key: string; label: string; type: 'number'; min: number; max: number; step?: number; unit?: string }
   | { key: string; label: string; type: 'select'; options: Array<{ value: string; label: string }> }
   | { key: string; label: string; type: 'text'; placeholder?: string; hint?: string }
-  | { key: string; label: string; type: 'color' };
+  | { key: string; label: string; type: 'color' }
+  | { key: string; label: string; type: 'columns'; choices: ColumnChoiceDef[]; hint?: string };
 
 export interface WidgetInstanceConfig {
   enabled: boolean;
@@ -87,11 +111,15 @@ export interface WidgetInstanceConfig {
   height: number;
   opacity: number; // 0.15 .. 1.0
   scale: number; // 0.6 .. 1.6
+  themeOverride: ThemeId | ''; // '' = hériter du thème global
+  surfaceOverride: SurfaceStyle | 'inherit';
+  bgColorOverride: string; // '' = hériter
   accentOverride: string; // '' = hériter du thème global
   headerMode: 'inherit' | 'show' | 'hide';
+  footerMode: 'inherit' | 'show' | 'hide';
   borderRadiusOverride: number; // -1 = hériter du thème global, sinon 0..20
   compact: boolean;
-  fontScale: number; // 0.85 .. 1.3
+  fontScale: number; // 0.8 .. 1.4
   showWhenOffTrack: boolean;
   settings: Record<string, string | number | boolean>;
 }
@@ -103,9 +131,24 @@ export interface AppSettings {
   units: 'metric' | 'imperial';
   themeId: ThemeId;
   accentColor: string;
-  fontSize: 'sm' | 'md' | 'lg';
+  fontSize: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  fontFamily: FontFamilyId | 'theme';
+  monoNumbers: boolean;
+  density: DensityMode;
+  surfaceStyle: SurfaceStyle | 'theme';
+  classBarStyle: ClassBarStyle | 'theme';
+  badgeStyle: BadgeStyle | 'theme';
+  playerRowStyle: PlayerRowStyle | 'theme';
+  globalOpacity: number; // 0.25 .. 1.0
   borderRadius: number;
+  borderWidth: number; // 0 | 1 | 2
+  customBgColor: string; // '' = couleur du thème
+  playerHighlightColor: string; // '' = couleur du thème
+  colorblindMode: ColorblindMode;
+  lowPerformanceMode: boolean;
+  hideWhenNotDriving: boolean;
   showHeaders: boolean;
+  showFooters: boolean;
   blurEnabled: boolean;
   spotterVoiceEnabled: boolean;
   voiceLanguage: 'fr' | 'en';
@@ -121,7 +164,19 @@ export interface AppSettings {
   garageCoverSubtitle: string;
 }
 
+export interface LayoutProfile {
+  id: string;
+  name: string;
+  description: string;
+  builtIn?: boolean;
+  settingsPatch: Partial<AppSettings>;
+  enabledWidgets: WidgetId[];
+  widgetOverrides?: Partial<Record<WidgetId, Partial<WidgetInstanceConfig>>>;
+}
+
 export interface AppConfig {
+  activeProfileId: string;
+  profiles: LayoutProfile[];
   settings: AppSettings;
   widgets: Record<WidgetId, WidgetInstanceConfig>;
 }

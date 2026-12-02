@@ -1,17 +1,33 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { OverlayCard } from '../../components/OverlayCard';
-import { formatGap, formatIRating, getLicenseColor } from '../../utils/format';
+import { useWidgetTheme } from '../../context/ThemeContext';
+import { hexToRgba, parseColumnsSetting } from '../../registry/themes';
+import { RELATIVE_COLUMN_CHOICES } from '../../registry/widgets';
+import type { DriverEntry } from '../../types/telemetry';
+import { formatClock, formatGap, formatTemp } from '../../utils/format';
+import {
+  ClassIndicator,
+  getRowVisualStyle,
+  IRatingBadge,
+  LicenseBadge,
+} from '../shared/overlayPrimitives';
 import type { WidgetProps } from '../types';
 
-export const RelativeWidget: React.FC<WidgetProps> = ({ telemetry, widgetConfig }) => {
+export const RelativeWidget: React.FC<WidgetProps> = ({ telemetry, config, widgetConfig }) => {
+  const theme = useWidgetTheme();
   const s = widgetConfig.settings;
   const carsAhead = Number(s.carsAhead ?? 4);
   const carsBehind = Number(s.carsBehind ?? 4);
-  const showLicense = s.showLicense !== false;
-  const showIRating = s.showIRating !== false;
-  const showCarNumber = s.showCarNumber !== false;
   const showClassBar = s.showClassBar !== false;
+  const showIRatingDelta = s.showIRatingDelta !== false;
   const highlightLapped = s.highlightLapped !== false;
+  const lappedStyle = String(s.lappedStyle ?? 'auto');
+  const showSessionFooter = s.showSessionFooter !== false;
+
+  const activeColumns = useMemo(
+    () => parseColumnsSetting(s.columns, RELATIVE_COLUMN_CHOICES),
+    [s.columns]
+  );
 
   const rel = telemetry.relative;
   const playerIdx = rel.findIndex((d) => d.isPlayer);
@@ -20,90 +36,212 @@ export const RelativeWidget: React.FC<WidgetProps> = ({ telemetry, widgetConfig 
       ? rel.slice(Math.max(0, playerIdx - carsAhead), playerIdx + carsBehind + 1)
       : rel.slice(0, carsAhead + carsBehind + 1);
 
+  const gridTemplateColumns = activeColumns
+    .map((col) => {
+      switch (col) {
+        case 'pos':
+          return showClassBar ? '34px' : '26px';
+        case 'carNumber':
+          return '36px';
+        case 'driver':
+          return 'minmax(90px, 1fr)';
+        case 'stintTag':
+          return '52px';
+        case 'license':
+          return theme.badgeStyle === 'compact' ? '26px' : '54px';
+        case 'iRating':
+          return showIRatingDelta ? '68px' : '44px';
+        case 'gap':
+          return '50px';
+        default:
+          return 'auto';
+      }
+    })
+    .join(' ');
+
+  const rowPadClass =
+    theme.density === 'compact'
+      ? 'py-[3px]'
+      : theme.density === 'relaxed'
+      ? 'py-[7px]'
+      : 'py-[5px]';
+
+  const isLight = theme.mode === 'light';
+  const mutedText = isLight ? 'text-slate-600' : 'text-slate-400';
+  const primaryText = isLight ? 'text-slate-900' : 'text-slate-100';
+
+  const renderCell = (col: string, d: DriverEntry, lappedTextColor?: string) => {
+    switch (col) {
+      case 'pos':
+        return (
+          <div key={col} className="flex items-center gap-1.5">
+            {showClassBar && (
+              <ClassIndicator
+                classColor={d.classColor}
+                styleMode={theme.classBarStyle}
+                height={theme.density === 'compact' ? 14 : 16}
+              />
+            )}
+            <span
+              className={`ov-num text-[10.5px] font-bold ${d.isPlayer ? 'text-white' : primaryText}`}
+              style={!d.isPlayer && lappedTextColor ? { color: lappedTextColor } : undefined}
+            >
+              P{d.classPosition}
+            </span>
+          </div>
+        );
+
+      case 'carNumber':
+        return (
+          <span
+            key={col}
+            className="ov-num text-[10px] font-bold px-1 py-[1.5px] rounded-[4px] text-center"
+            style={{
+              backgroundColor: isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.09)',
+              color: d.isPlayer ? '#ffffff' : isLight ? '#0f172a' : '#e2e8f0',
+            }}
+          >
+            #{d.carNumber}
+          </span>
+        );
+
+      case 'driver':
+        return (
+          <div key={col} className="min-w-0 flex items-center gap-1.5">
+            <span
+              className={`truncate text-[11.5px] ${
+                d.isPlayer ? 'text-white font-bold' : `font-semibold ${primaryText}`
+              }`}
+              style={!d.isPlayer && lappedTextColor ? { color: lappedTextColor } : undefined}
+            >
+              {d.shortName}
+            </span>
+          </div>
+        );
+
+      case 'stintTag':
+        return (
+          <div key={col} className="flex items-center justify-center">
+            {d.onPitRoad ? (
+              <span
+                className="px-1.5 py-[1.5px] rounded-[4px] text-[8.5px] font-black uppercase tracking-wider ov-num"
+                style={{
+                  backgroundColor: hexToRgba(theme.palette.warn, 0.24),
+                  color: theme.palette.warn,
+                  border: `1px solid ${hexToRgba(theme.palette.warn, 0.6)}`,
+                }}
+              >
+                OUT
+              </span>
+            ) : (
+              <span
+                className="px-1.5 py-[1.5px] rounded-[4px] text-[8.5px] font-semibold ov-num"
+                style={{
+                  border: `1px solid ${isLight ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.14)'}`,
+                  color: isLight ? '#475569' : '#94a3b8',
+                }}
+              >
+                L{Math.max(1, d.lap)}
+              </span>
+            )}
+          </div>
+        );
+
+      case 'license':
+        return (
+          <div key={col} className="flex items-center justify-center">
+            <LicenseBadge licenseLevel={d.licenseLevel} theme={theme} />
+          </div>
+        );
+
+      case 'iRating':
+        return (
+          <div key={col} className="flex items-center justify-center">
+            <IRatingBadge
+              iRating={d.iRating}
+              delta={d.iRatingDelta}
+              showDelta={showIRatingDelta}
+              theme={theme}
+            />
+          </div>
+        );
+
+      case 'gap': {
+        const gapColor = d.isPlayer
+          ? '#ffffff'
+          : lappedTextColor
+          ? lappedTextColor
+          : d.relativeGap > 0
+          ? theme.palette.deltaGood
+          : theme.palette.deltaBad;
+        return (
+          <span
+            key={col}
+            className="ov-num text-[11px] font-extrabold text-right"
+            style={{ color: gapColor }}
+          >
+            {d.isPlayer ? '0.0' : formatGap(d.relativeGap, true)}
+          </span>
+        );
+      }
+
+      default:
+        return <span key={col} />;
+    }
+  };
+
   return (
     <OverlayCard
       title="Relative"
       noPadding
       badge={
-        <span className="text-[10px] font-mono text-slate-400 tabular-nums">
-          P{telemetry.player.classPosition}/{telemetry.player.totalClassCars} {telemetry.player.className}
+        <span className={`text-[10px] ov-num font-semibold ${mutedText}`}>
+          P{telemetry.player.classPosition}/{telemetry.player.totalClassCars} · {telemetry.player.className}
         </span>
       }
+      footer={
+        showSessionFooter ? (
+          <div className={`w-full flex items-center justify-between text-[9.5px] ov-num ${mutedText}`}>
+            <span>
+              L{telemetry.player.lap}/{telemetry.session.sessionLapsTotal || '∞'} ·{' '}
+              {formatClock(telemetry.session.sessionTimeRemain)}
+            </span>
+            <span>
+              {formatTemp(telemetry.weather.trackTempC, config.settings.units)} · BB{' '}
+              {telemetry.player.brakeBias.toFixed(1)}% · TC{telemetry.player.tcLevel}
+            </span>
+          </div>
+        ) : undefined
+      }
     >
-      <div className="w-full h-full flex flex-col justify-center divide-y divide-white/[0.05]">
-        {slice.map((d) => {
-          let rowTextClass = 'text-slate-100';
-          if (d.isPlayer) rowTextClass = 'text-amber-300 font-bold';
-          else if (highlightLapped && d.lapDeltaToPlayer > 0) rowTextClass = 'text-rose-400';
-          else if (highlightLapped && d.lapDeltaToPlayer < 0) rowTextClass = 'text-sky-400';
-
+      <div
+        className={`w-full h-full flex flex-col justify-center ${
+          theme.surfaceStyle === 'raised-glass'
+            ? 'p-1 gap-[2px]'
+            : 'divide-y divide-white/[0.045]'
+        }`}
+      >
+        {slice.map((d, idx) => {
+          const rowVis = getRowVisualStyle(theme, {
+            isPlayer: d.isPlayer,
+            classColor: d.classColor,
+            isAlt: idx % 2 === 1,
+            lapDelta: d.lapDeltaToPlayer,
+            highlightLapped,
+            lappedStyle,
+          });
           return (
             <div
               key={d.carIdx}
-              className={`grid items-center gap-1.5 px-2.5 py-1.5 text-[11px] tabular-nums ${
-                showCarNumber
-                  ? 'grid-cols-[26px_34px_1fr_84px_56px]'
-                  : 'grid-cols-[26px_1fr_84px_56px]'
-              } ${
-                d.isPlayer
-                  ? 'bg-cyan-500/20 border-y border-cyan-400/40'
-                  : d.onPitRoad
-                  ? 'opacity-55'
-                  : ''
+              className={`ov-list-row grid items-center gap-1.5 px-2.5 ${rowPadClass} transition-colors ${
+                d.onPitRoad && !d.isPlayer ? 'opacity-55' : ''
               }`}
+              style={{
+                gridTemplateColumns,
+                ...rowVis.style,
+              }}
             >
-              <div className="flex items-center gap-1">
-                {showClassBar && (
-                  <span
-                    className="w-1 h-4 rounded-sm shrink-0"
-                    style={{ backgroundColor: d.classColor }}
-                  />
-                )}
-                <span className="font-mono text-[10px] text-slate-300">P{d.classPosition}</span>
-              </div>
-
-              {showCarNumber && (
-                <span className="font-mono text-[10px] px-1 py-0.5 rounded bg-white/10 text-center text-slate-200">
-                  #{d.carNumber}
-                </span>
-              )}
-
-              <div className="min-w-0 flex items-center gap-1.5">
-                <span className={`truncate ${rowTextClass}`}>{d.shortName}</span>
-                {d.onPitRoad && (
-                  <span className="text-[9px] px-1 rounded bg-amber-500/25 text-amber-300 font-bold">
-                    PIT
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center justify-end gap-1">
-                {showLicense && (
-                  <span
-                    className="text-[9px] font-bold px-1.5 py-0.5 rounded text-white font-mono"
-                    style={{ backgroundColor: getLicenseColor(d.licenseLevel) }}
-                  >
-                    {d.licenseLevel.slice(0, 5)}
-                  </span>
-                )}
-                {showIRating && (
-                  <span className="font-mono text-[10px] text-slate-300">
-                    {formatIRating(d.iRating)}
-                  </span>
-                )}
-              </div>
-
-              <span
-                className={`font-mono text-[11px] font-bold text-right ${
-                  d.isPlayer
-                    ? 'text-cyan-300'
-                    : d.relativeGap > 0
-                    ? 'text-emerald-400'
-                    : 'text-rose-400'
-                }`}
-              >
-                {d.isPlayer ? '0.0' : formatGap(d.relativeGap, true)}
-              </span>
+              {activeColumns.map((col) => renderCell(col, d, rowVis.lappedTextColor))}
             </div>
           );
         })}

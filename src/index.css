@@ -31,6 +31,87 @@
   font-variant-numeric: tabular-nums;
 }
 
+.ov-num {
+  font-family: var(--ov-font-num, 'JetBrains Mono', ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+/* GO Fast recessed gauge well & glossy liquid-tube bar fill */
+.ov-recessed {
+  box-shadow: var(--ov-recessed-shadow, inset 0 2px 4px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(0, 0, 0, 0.45));
+}
+
+.ov-gloss-bar {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.5),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+/* RaceLab diagonal sport hatching inside pedal bars */
+.ov-hatched-bar {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.16) 0px,
+    rgba(255, 255, 255, 0.16) 4px,
+    transparent 4px,
+    transparent 9px
+  );
+}
+
+/* Raised-glass row bevel (GO Fast stacked tiles) */
+[data-surface='raised-glass'] .ov-list-row {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.24);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+/* Low Performance Mode (P1Doks style): kill heavy animations, blurs & transitions */
+[data-low-perf='true'],
+[data-low-perf='true'] * {
+  transition: none !important;
+  animation: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Colorblind remapping for legacy Tailwind utility classes across all 46 widgets */
+[data-colorblind='deuteranopia'] .text-emerald-300,
+[data-colorblind='deuteranopia'] .text-emerald-400,
+[data-colorblind='protanopia'] .text-emerald-300,
+[data-colorblind='protanopia'] .text-emerald-400 {
+  color: #0ba7ff !important;
+}
+[data-colorblind='deuteranopia'] .bg-emerald-500,
+[data-colorblind='protanopia'] .bg-emerald-500 {
+  background-color: #0ba7ff !important;
+}
+[data-colorblind='deuteranopia'] .text-red-400,
+[data-colorblind='deuteranopia'] .text-rose-400,
+[data-colorblind='protanopia'] .text-red-400,
+[data-colorblind='protanopia'] .text-rose-400 {
+  color: #e69f00 !important;
+}
+[data-colorblind='deuteranopia'] .bg-red-500,
+[data-colorblind='protanopia'] .bg-red-500 {
+  background-color: #e69f00 !important;
+}
+
+[data-colorblind='tritanopia'] .text-emerald-300,
+[data-colorblind='tritanopia'] .text-emerald-400 {
+  color: #009e73 !important;
+}
+[data-colorblind='tritanopia'] .bg-emerald-500 {
+  background-color: #009e73 !important;
+}
+[data-colorblind='tritanopia'] .text-red-400,
+[data-colorblind='tritanopia'] .text-rose-400 {
+  color: #d55e00 !important;
+}
+[data-colorblind='tritanopia'] .bg-red-500 {
+  background-color: #d55e00 !important;
+}
+
 .electron-drag {
   -webkit-app-region: drag;
 }

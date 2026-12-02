@@ -3,28 +3,37 @@ import { useWidgetTheme } from '../context/ThemeContext';
 
 interface OverlayCardProps {
   title?: string;
+  headerContent?: React.ReactNode;
   badge?: React.ReactNode;
+  footer?: React.ReactNode;
+  topStripeColor?: string;
   accentColor?: string;
   alertColor?: string;
   opacity?: number;
   className?: string;
   noPadding?: boolean;
+  frameless?: boolean;
   children: React.ReactNode;
 }
 
 export const OverlayCard: React.FC<OverlayCardProps> = ({
   title,
+  headerContent,
   badge,
+  footer,
+  topStripeColor,
   accentColor,
   alertColor,
   opacity,
   className = '',
   noPadding = false,
+  frameless = false,
   children,
 }) => {
   const theme = useWidgetTheme();
   const barColor = alertColor ?? accentColor ?? theme.accentColor;
-  const finalOpacity = opacity !== undefined ? Math.min(opacity, theme.effectiveOpacity) : theme.effectiveOpacity;
+  const finalOpacity =
+    opacity !== undefined ? Math.min(opacity, theme.effectiveOpacity) : theme.effectiveOpacity;
 
   const patternImage =
     theme.pattern === 'carbon'
@@ -35,48 +44,143 @@ export const OverlayCard: React.FC<OverlayCardProps> = ({
 
   const cardTextClass = theme.mode === 'light' ? 'text-slate-900' : 'text-slate-100';
   const titleTextClass = theme.mode === 'light' ? 'text-slate-900' : 'text-slate-200';
-  const padClass = noPadding ? '' : theme.compact ? 'p-1.5' : 'p-2.5';
+  const padClass = noPadding
+    ? ''
+    : theme.density === 'compact'
+    ? 'p-1.5'
+    : theme.density === 'relaxed'
+    ? 'p-3'
+    : 'p-2.5';
+
+  const cssVars: React.CSSProperties = {
+    ['--ov-accent' as string]: barColor,
+    ['--ov-font-ui' as string]: theme.fontFamilyCss,
+    ['--ov-font-num' as string]: theme.numFontCss,
+    ['--ov-throttle' as string]: theme.palette.throttle,
+    ['--ov-brake' as string]: theme.palette.brake,
+    ['--ov-clutch' as string]: theme.palette.clutch,
+    ['--ov-delta-good' as string]: theme.palette.deltaGood,
+    ['--ov-delta-bad' as string]: theme.palette.deltaBad,
+    ['--ov-fastest' as string]: theme.palette.fastest,
+    ['--ov-warn' as string]: theme.palette.warn,
+    ['--ov-recessed-shadow' as string]: theme.recessedShadow,
+  };
+
+  if (frameless) {
+    return (
+      <div
+        data-theme-mode={theme.mode}
+        data-theme-id={theme.id}
+        data-surface={theme.surfaceStyle}
+        data-colorblind={theme.colorblindMode}
+        data-low-perf={theme.lowPerformanceMode ? 'true' : 'false'}
+        data-density={theme.density}
+        className={`w-full h-full flex flex-col overflow-visible ${cardTextClass} ${className}`}
+        style={{
+          ...cssVars,
+          fontFamily: theme.fontFamilyCss,
+          fontSize: `${theme.fontScale * 100}%`,
+        }}
+      >
+        {children}
+      </div>
+    );
+  }
+
+  const effectiveBorderWidth = alertColor ? Math.max(1, theme.borderWidth) : theme.borderWidth;
+  const effectiveBorderColor = alertColor ? `${alertColor}aa` : theme.borderColor;
+  const showHeaderArea = theme.showHeader && (Boolean(headerContent) || Boolean(title));
+  const showFooterArea = theme.showFooter && Boolean(footer);
 
   return (
     <div
       data-theme-mode={theme.mode}
       data-theme-id={theme.id}
-      className={`w-full h-full flex flex-col border overflow-hidden transition-colors ${cardTextClass} ${className}`}
+      data-surface={theme.surfaceStyle}
+      data-colorblind={theme.colorblindMode}
+      data-low-perf={theme.lowPerformanceMode ? 'true' : 'false'}
+      data-density={theme.density}
+      className={`w-full h-full flex flex-col overflow-hidden transition-colors ${cardTextClass} ${className}`}
       style={{
+        ...cssVars,
         backgroundColor: `rgba(${theme.bgRgb}, ${finalOpacity})`,
         backgroundImage: patternImage,
-        borderColor: alertColor ? `${alertColor}88` : theme.borderColor,
+        borderStyle: effectiveBorderWidth > 0 ? 'solid' : 'none',
+        borderWidth: `${effectiveBorderWidth}px`,
+        borderColor: effectiveBorderColor,
         borderRadius: `${theme.borderRadius}px`,
         boxShadow: theme.shadow,
-        backdropFilter: theme.blurEnabled ? 'blur(10px)' : 'none',
+        backdropFilter: theme.blurEnabled ? 'blur(12px)' : 'none',
+        WebkitBackdropFilter: theme.blurEnabled ? 'blur(12px)' : 'none',
+        fontFamily: theme.fontFamilyCss,
         fontSize: `${theme.fontScale * 100}%`,
       }}
     >
-      {title && theme.showHeader && (
+      {topStripeColor && (
         <div
-          className={`flex items-center justify-between px-3 ${
-            theme.compact ? 'py-1' : 'py-1.5'
+          className="h-[3px] w-full shrink-0"
+          style={{ backgroundColor: topStripeColor }}
+        />
+      )}
+
+      {showHeaderArea && (
+        <div
+          className={`flex items-center justify-between px-2.5 ${
+            theme.density === 'compact' ? 'py-1' : 'py-1.5'
           } border-b shrink-0`}
           style={{
             backgroundColor: theme.headerBg,
-            borderColor: theme.borderColor,
+            borderColor: theme.mode === 'light' ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.07)',
           }}
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className="w-1.5 h-3.5 rounded-full shrink-0"
-              style={{ backgroundColor: barColor }}
-            />
-            <span
-              className={`text-[11px] font-bold uppercase tracking-wider truncate ${titleTextClass}`}
-            >
-              {title}
-            </span>
-          </div>
-          {badge && <div className="shrink-0 flex items-center gap-1.5">{badge}</div>}
+          {headerContent ? (
+            <div className="w-full min-w-0 flex items-center justify-between gap-2">
+              {headerContent}
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-2 min-w-0">
+                {theme.classBarStyle === 'slanted-glow' ? (
+                  <span
+                    className="w-1 h-3.5 shrink-0 rounded-[1px]"
+                    style={{
+                      backgroundColor: barColor,
+                      transform: 'skewX(-16deg)',
+                    }}
+                  />
+                ) : (
+                  <span
+                    className="w-1.5 h-3.5 rounded-full shrink-0"
+                    style={{ backgroundColor: barColor }}
+                  />
+                )}
+                <span
+                  className={`text-[11px] font-bold uppercase tracking-wider truncate ${titleTextClass}`}
+                >
+                  {title}
+                </span>
+              </div>
+              {badge && <div className="shrink-0 flex items-center gap-1.5">{badge}</div>}
+            </>
+          )}
         </div>
       )}
+
       <div className={`flex-1 min-h-0 ${padClass}`}>{children}</div>
+
+      {showFooterArea && (
+        <div
+          className={`flex items-center justify-between px-2.5 ${
+            theme.density === 'compact' ? 'py-1' : 'py-1.5'
+          } border-t shrink-0`}
+          style={{
+            backgroundColor: theme.footerBg,
+            borderColor: theme.mode === 'light' ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.07)',
+          }}
+        >
+          {footer}
+        </div>
+      )}
     </div>
   );
 };
