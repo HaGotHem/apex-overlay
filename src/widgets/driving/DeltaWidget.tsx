@@ -3,9 +3,13 @@ import { OverlayCard } from '../../components/OverlayCard';
 import { formatDelta, formatLapTime } from '../../utils/format';
 import type { WidgetProps } from '../types';
 
-export const DeltaWidget: React.FC<WidgetProps> = ({ telemetry, config, widgetConfig }) => {
+export const DeltaWidget: React.FC<WidgetProps> = ({ telemetry, widgetConfig }) => {
   const p = telemetry.player;
-  const refMode = String(widgetConfig.settings.reference ?? 'best');
+  const s = widgetConfig.settings;
+  const refMode = String(s.reference ?? 'best');
+  const maxRangeSec = Math.max(0.5, Number(s.maxRangeSec ?? 2.0));
+  const showEstLap = s.showEstLap !== false;
+
   const delta =
     refMode === 'optimal'
       ? p.lapDeltaOptimal
@@ -14,15 +18,12 @@ export const DeltaWidget: React.FC<WidgetProps> = ({ telemetry, config, widgetCo
       : p.lapDeltaBest;
 
   const isFaster = delta <= 0;
-  const clamped = Math.max(-2.0, Math.min(2.0, delta));
-  const barPct = (Math.abs(clamped) / 2.0) * 50; // 0..50% from center
+  const clamped = Math.max(-maxRangeSec, Math.min(maxRangeSec, delta));
+  const barPct = (Math.abs(clamped) / maxRangeSec) * 50;
   const estLap = p.lapBestTime > 0 ? p.lapBestTime + delta : 0;
 
   return (
-    <OverlayCard
-      opacity={widgetConfig.opacity}
-      accentColor={isFaster ? '#22c55e' : '#ef4444'}
-    >
+    <OverlayCard alertColor={isFaster ? '#22c55e' : '#ef4444'}>
       <div className="h-full flex flex-col justify-between tabular-nums">
         <div className="flex items-baseline justify-between">
           <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
@@ -35,12 +36,13 @@ export const DeltaWidget: React.FC<WidgetProps> = ({ telemetry, config, widgetCo
           >
             {formatDelta(delta)}
           </span>
-          <span className="text-[11px] font-mono text-slate-300">
-            Est {formatLapTime(estLap)}
-          </span>
+          {showEstLap && (
+            <span className="text-[11px] font-mono text-slate-300">
+              Est {formatLapTime(estLap)}
+            </span>
+          )}
         </div>
 
-        {/* Center-zero delta progress bar */}
         <div className="relative h-3.5 rounded-full bg-white/10 overflow-hidden mt-1.5">
           <div className="absolute left-1/2 top-0 bottom-0 w-0.5 bg-white/60 z-10" />
           <div

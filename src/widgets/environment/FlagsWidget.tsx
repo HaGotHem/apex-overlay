@@ -1,4 +1,5 @@
 import React from 'react';
+import { useWidgetTheme } from '../../context/ThemeContext';
 import type { FlagType } from '../../types/telemetry';
 import type { WidgetProps } from '../types';
 
@@ -19,23 +20,39 @@ const FLAG_STYLES: Record<FlagType, { label: string; bg: string; fg: string; sub
 };
 
 export const FlagsWidget: React.FC<WidgetProps> = ({ telemetry, widgetConfig }) => {
+  const theme = useWidgetTheme();
+  const s = widgetConfig.settings;
+  const flashActive = s.flashActive !== false;
+  const hideOnGreen = s.hideOnGreen === true;
+  const showSubtitle = s.showSubtitle !== false;
+
   const flag = telemetry.session.activeFlag ?? 'green';
+  if (hideOnGreen && (flag === 'green' || flag === 'none')) {
+    return null;
+  }
+
   const style = FLAG_STYLES[flag] ?? FLAG_STYLES.green;
-  const flash = flag === 'yellow' || flag === 'yellowWaving' || flag === 'blue' || flag === 'red';
+  const flash =
+    flashActive &&
+    (flag === 'yellow' || flag === 'yellowWaving' || flag === 'blue' || flag === 'red');
 
   return (
     <div
-      className={`w-full h-full rounded-xl border border-white/20 flex flex-col items-center justify-center px-3 shadow-2xl ${
+      className={`w-full h-full border border-white/20 flex flex-col items-center justify-center px-3 shadow-2xl ${
         flash ? 'animate-pulse' : ''
       }`}
       style={{
         backgroundColor: style.bg,
         color: style.fg,
-        opacity: widgetConfig.opacity,
+        opacity: theme.effectiveOpacity,
+        borderRadius: `${theme.borderRadius}px`,
+        fontSize: `${theme.fontScale * 100}%`,
       }}
     >
       <div className="text-lg font-black tracking-wider leading-tight">{style.label}</div>
-      <div className="text-[10px] font-semibold uppercase opacity-85 mt-0.5">{style.sub}</div>
+      {showSubtitle && (
+        <div className="text-[10px] font-semibold uppercase opacity-85 mt-0.5">{style.sub}</div>
+      )}
     </div>
   );
 };

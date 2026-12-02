@@ -2,29 +2,26 @@ import React from 'react';
 import { OverlayCard } from '../../components/OverlayCard';
 import type { WidgetProps } from '../types';
 
-export const CustomReadoutWidget: React.FC<WidgetProps> = ({
-  telemetry,
-  config,
-  widgetConfig,
-}) => {
+export const CustomReadoutWidget: React.FC<WidgetProps> = ({ telemetry, widgetConfig }) => {
+  const s = widgetConfig.settings;
   const rawList = String(
-    widgetConfig.settings.channels ?? 'brakeBias,tcLevel,absLevel,oilTemp,waterTemp,fuelPress'
+    s.channels ?? 'brakeBias,tcLevel,absLevel,oilTemp,waterTemp,fuelPress'
   )
     .split(',')
-    .map((s) => s.trim())
+    .map((item) => item.trim())
     .filter(Boolean);
+  const columns = Math.max(1, Math.min(3, Number(s.columns ?? 2)));
 
   return (
     <OverlayCard
       title="Custom Readout"
-      accentColor={config.settings.accentColor}
-      opacity={widgetConfig.opacity}
-      badge={
-        <span className="text-[10px] font-mono text-slate-400">{rawList.length} ch</span>
-      }
+      badge={<span className="text-[10px] font-mono text-slate-400">{rawList.length} ch</span>}
     >
-      <div className="h-full grid grid-cols-2 gap-1.5 tabular-nums">
-        {rawList.slice(0, 6).map((key) => {
+      <div
+        className="h-full grid gap-1.5 tabular-nums"
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+      >
+        {rawList.slice(0, 9).map((key) => {
           const item = telemetry.rawValues[key];
           return (
             <div

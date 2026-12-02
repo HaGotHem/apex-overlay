@@ -11,6 +11,7 @@
     "build:web": "vite build",
     "build": "npm run build:web && npm run build:electron",
     "typecheck": "tsc --noEmit",
+    "capture:widgets": "npm run build:web && node scripts/capture-widgets.cjs",
     "start": "npm run build && node scripts/launch-electron.cjs",
     "package": "npm run build && electron-builder --win"
   },

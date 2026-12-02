@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { ControlPanel } from './components/ControlPanel';
 import { OverlayWindowShell } from './components/OverlayWindowShell';
@@ -23,19 +23,33 @@ function parseRoute():
   return { kind: 'control' };
 }
 
-const route = parseRoute();
-document.body.className = route.kind === 'overlay' ? 'overlay-mode' : 'app-mode';
+const RootRouter: React.FC = () => {
+  const [route, setRoute] = useState(parseRoute);
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    {route.kind === 'overlay' ? (
+  useEffect(() => {
+    document.body.className = route.kind === 'overlay' ? 'overlay-mode' : 'app-mode';
+  }, [route.kind]);
+
+  useEffect(() => {
+    const onHash = () => setRoute(parseRoute());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  if (route.kind === 'overlay') {
+    return (
       <OverlayWindowShell
         widgetId={route.widgetId}
         port={route.port}
         isObsMode={route.isObsMode}
       />
-    ) : (
-      <ControlPanel />
-    )}
+    );
+  }
+  return <ControlPanel />;
+};
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <RootRouter />
   </React.StrictMode>
 );

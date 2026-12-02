@@ -28,6 +28,17 @@ export const OverlayWindowShell: React.FC<OverlayWindowShellProps> = ({
     return null;
   }
 
+  // Hide widget when off-track if configured and locked
+  if (
+    !unlocked &&
+    telemetry &&
+    telemetry.connected &&
+    widgetConfig.showWhenOffTrack === false &&
+    !telemetry.session.isOnTrack
+  ) {
+    return null;
+  }
+
   // When locked, hide Garage Cover automatically unless inside garage or force preview
   if (
     widgetId === 'garage-cover' &&

@@ -6,8 +6,11 @@ import type { WidgetProps } from '../types';
 export const FuelCalculatorWidget: React.FC<WidgetProps> = ({ telemetry, config, widgetConfig }) => {
   const p = telemetry.player;
   const units = config.settings.units;
-  const safetyLaps = Number(widgetConfig.settings.safetyLaps ?? config.settings.fuelSafetyLaps ?? 1.0);
-  const mode = String(widgetConfig.settings.mode ?? 'avg5');
+  const s = widgetConfig.settings;
+  const safetyLaps = Number(s.safetyLaps ?? config.settings.fuelSafetyLaps ?? 1.0);
+  const mode = String(s.mode ?? 'avg5');
+  const lowFuelAlertLaps = Number(s.lowFuelAlertLaps ?? 2.2);
+  const showPitRecommendation = s.showPitRecommendation !== false;
 
   const burnPerLap =
     mode === 'last' ? p.fuelUseLastLapL : mode === 'avg' ? p.fuelUsePerLapL : p.fuelUseAvg5L;
@@ -15,29 +18,29 @@ export const FuelCalculatorWidget: React.FC<WidgetProps> = ({ telemetry, config,
   const neededToFinish = p.fuelToFinishL + safetyFuel;
   const refuelAmount = Math.max(0, neededToFinish - p.fuelLevelL);
   const delta = p.fuelLevelL - neededToFinish;
-  const lowFuel = p.fuelLapsRemain <= 2.2;
+  const lowFuel = p.fuelLapsRemain <= lowFuelAlertLaps;
 
   return (
     <OverlayCard
       title="Fuel Calculator"
-      accentColor={lowFuel ? '#ef4444' : config.settings.accentColor}
-      opacity={widgetConfig.opacity}
+      alertColor={lowFuel ? '#ef4444' : undefined}
       badge={
-        <span
-          className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
-            lowFuel
-              ? 'bg-red-500/25 text-red-300 animate-pulse'
-              : delta >= 0
-              ? 'bg-emerald-500/20 text-emerald-300'
-              : 'bg-amber-500/20 text-amber-300'
-          }`}
-        >
-          {lowFuel ? 'BOX NOW' : delta >= 0 ? 'OK FINISH' : `ADD ${formatVolume(refuelAmount, units, 1)}`}
-        </span>
+        showPitRecommendation ? (
+          <span
+            className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
+              lowFuel
+                ? 'bg-red-500/25 text-red-300 animate-pulse'
+                : delta >= 0
+                ? 'bg-emerald-500/20 text-emerald-300'
+                : 'bg-amber-500/20 text-amber-300'
+            }`}
+          >
+            {lowFuel ? 'BOX NOW' : delta >= 0 ? 'OK FINISH' : `ADD ${formatVolume(refuelAmount, units, 1)}`}
+          </span>
+        ) : undefined
       }
     >
       <div className="h-full flex flex-col justify-between gap-2 tabular-nums">
-        {/* Fuel level bar */}
         <div>
           <div className="flex justify-between text-[11px] mb-1">
             <span className="text-slate-400">Réservoir</span>
@@ -57,7 +60,6 @@ export const FuelCalculatorWidget: React.FC<WidgetProps> = ({ telemetry, config,
           </div>
         </div>
 
-        {/* 4 Key KPI tiles */}
         <div className="grid grid-cols-4 gap-1.5">
           <div className="rounded-lg bg-white/[0.04] border border-white/5 p-1.5 text-center">
             <div className="text-[9px] uppercase text-slate-400">Conso/T</div>
@@ -94,7 +96,6 @@ export const FuelCalculatorWidget: React.FC<WidgetProps> = ({ telemetry, config,
           </div>
         </div>
 
-        {/* Footer strategy line */}
         <div className="flex items-center justify-between text-[10px] text-slate-400 border-t border-white/5 pt-1.5 font-mono">
           <span>Marge: +{safetyLaps.toFixed(1)} T</span>
           <span>Restant: ~{telemetry.session.sessionLapsRemain} T</span>

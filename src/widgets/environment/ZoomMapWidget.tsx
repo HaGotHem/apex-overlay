@@ -1,23 +1,30 @@
 import React from 'react';
 import { OverlayCard } from '../../components/OverlayCard';
+import { useWidgetTheme } from '../../context/ThemeContext';
 import { buildSvgPath, getTrackGeometry, sampleTrackPoint } from '../../utils/trackPaths';
 import type { WidgetProps } from '../types';
 
-export const ZoomMapWidget: React.FC<WidgetProps> = ({ telemetry, config, widgetConfig }) => {
+export const ZoomMapWidget: React.FC<WidgetProps> = ({ telemetry, widgetConfig }) => {
+  const theme = useWidgetTheme();
+  const s = widgetConfig.settings;
+  const zoomBox = Number(s.zoomRange ?? 34);
+  const showOtherClasses = s.showOtherClasses !== false;
+  const showProgressPct = s.showProgressPct !== false;
+
   const geom = getTrackGeometry(telemetry.session.trackName);
   const trackPath = buildSvgPath(geom.points, true);
   const playerPt = sampleTrackPoint(geom.points, telemetry.player.lapDistPct);
-  const zoomBox = 34; // zoomed viewport size around player
+  const playerClassId = telemetry.drivers.find((d) => d.isPlayer)?.classId;
 
   return (
     <OverlayCard
       title="Zoom Map"
-      accentColor={config.settings.accentColor}
-      opacity={widgetConfig.opacity}
       badge={
-        <span className="text-[10px] font-mono text-cyan-300 tabular-nums">
-          {Math.round(telemetry.player.lapDistPct * 100)}%
-        </span>
+        showProgressPct ? (
+          <span className="text-[10px] font-mono text-cyan-300 tabular-nums">
+            {Math.round(telemetry.player.lapDistPct * 100)}%
+          </span>
+        ) : undefined
       }
     >
       <div className="w-full h-full flex items-center justify-center overflow-hidden rounded-lg bg-black/30">
@@ -41,7 +48,12 @@ export const ZoomMapWidget: React.FC<WidgetProps> = ({ telemetry, config, widget
           />
 
           {telemetry.drivers
-            .filter((d) => !d.isPlayer && !d.isInGarage)
+            .filter(
+              (d) =>
+                !d.isPlayer &&
+                !d.isInGarage &&
+                (showOtherClasses || d.classId === playerClassId)
+            )
             .map((d) => {
               const pt = sampleTrackPoint(geom.points, d.lapDistPct);
               return (
@@ -57,13 +69,12 @@ export const ZoomMapWidget: React.FC<WidgetProps> = ({ telemetry, config, widget
               );
             })}
 
-          {/* Player centered */}
-          <circle cx={playerPt.x} cy={playerPt.y} r="3.4" fill="rgba(0, 212, 255, 0.28)" />
+          <circle cx={playerPt.x} cy={playerPt.y} r="3.4" fill={`${theme.accentColor}48`} />
           <circle
             cx={playerPt.x}
             cy={playerPt.y}
             r="2.1"
-            fill="#00d4ff"
+            fill={theme.accentColor}
             stroke="#ffffff"
             strokeWidth="0.7"
           />

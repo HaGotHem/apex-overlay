@@ -3,16 +3,17 @@ import { OverlayCard } from '../../components/OverlayCard';
 import { formatGap } from '../../utils/format';
 import type { WidgetProps } from '../types';
 
-export const TimingTowerWidget: React.FC<WidgetProps> = ({ telemetry, config, widgetConfig }) => {
-  const maxRows = Number(widgetConfig.settings.maxRows ?? 14);
-  const gapMode = String(widgetConfig.settings.gapMode ?? 'interval');
+export const TimingTowerWidget: React.FC<WidgetProps> = ({ telemetry, widgetConfig }) => {
+  const s = widgetConfig.settings;
+  const maxRows = Number(s.maxRows ?? 14);
+  const gapMode = String(s.gapMode ?? 'interval');
+  const showCarNumber = s.showCarNumber !== false;
+  const showTyreCompound = s.showTyreCompound === true;
   const drivers = telemetry.drivers.slice(0, maxRows);
 
   return (
     <OverlayCard
       title="Timing Tower"
-      accentColor={config.settings.accentColor}
-      opacity={widgetConfig.opacity}
       noPadding
       badge={
         <span className="text-[10px] font-mono font-bold text-cyan-300 tabular-nums">
@@ -34,12 +35,16 @@ export const TimingTowerWidget: React.FC<WidgetProps> = ({ telemetry, config, wi
               }`}
             >
               <span className="font-mono text-right text-slate-300 font-bold">{d.position}</span>
-              <span
-                className="w-1 h-4 rounded-sm"
-                style={{ backgroundColor: d.classColor }}
-              />
+              <span className="w-1 h-4 rounded-sm" style={{ backgroundColor: d.classColor }} />
               <span className="font-mono font-bold tracking-wide text-white">{code}</span>
-              <span className="text-[10px] text-slate-400 truncate">#{d.carNumber}</span>
+              <span className="text-[10px] text-slate-400 truncate flex items-center gap-1">
+                {showCarNumber && <span>#{d.carNumber}</span>}
+                {showTyreCompound && (
+                  <span className="px-1 rounded bg-white/10 text-[9px] text-slate-200 font-mono">
+                    {d.tyreCompound}
+                  </span>
+                )}
+              </span>
               <span className="font-mono text-[10px] text-right text-slate-300">
                 {d.onPitRoad ? (
                   <span className="text-amber-400 font-bold">IN PIT</span>

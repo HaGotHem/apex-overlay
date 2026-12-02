@@ -1,10 +1,17 @@
 import React from 'react';
 import { OverlayCard } from '../../components/OverlayCard';
+import { useWidgetTheme } from '../../context/ThemeContext';
 import { formatLapTime } from '../../utils/format';
 import type { WidgetProps } from '../types';
 
-export const LapTrendWidget: React.FC<WidgetProps> = ({ telemetry, config, widgetConfig }) => {
-  const laps = telemetry.lapHistory.slice(-12);
+export const LapTrendWidget: React.FC<WidgetProps> = ({ telemetry, widgetConfig }) => {
+  const theme = useWidgetTheme();
+  const s = widgetConfig.settings;
+  const maxLaps = Number(s.maxLaps ?? 12);
+  const showAvgLine = s.showAvgLine !== false;
+  const showLapLabels = s.showLapLabels !== false;
+
+  const laps = telemetry.lapHistory.slice(-maxLaps);
   const times = laps.map((l) => l.time);
   const minT = times.length ? Math.min(...times) - 0.3 : 100;
   const maxT = times.length ? Math.max(...times) + 0.3 : 105;
@@ -17,10 +24,7 @@ export const LapTrendWidget: React.FC<WidgetProps> = ({ telemetry, config, widge
 
   const coords = laps.map((l, idx) => {
     const x =
-      laps.length === 1
-        ? w / 2
-        : padX + (idx / (laps.length - 1)) * (w - padX * 2);
-    // Lower lap time = higher on graph (faster!)
+      laps.length === 1 ? w / 2 : padX + (idx / (laps.length - 1)) * (w - padX * 2);
     const y = padY + ((l.time - minT) / span) * (h - padY * 2);
     return { x, y, lap: l };
   });
@@ -32,8 +36,6 @@ export const LapTrendWidget: React.FC<WidgetProps> = ({ telemetry, config, widge
   return (
     <OverlayCard
       title="Lap Trend"
-      accentColor={config.settings.accentColor}
-      opacity={widgetConfig.opacity}
       badge={
         <span className="text-[10px] font-mono text-slate-300 tabular-nums">
           Moy {formatLapTime(avg)}
@@ -47,48 +49,49 @@ export const LapTrendWidget: React.FC<WidgetProps> = ({ telemetry, config, widge
           </div>
         ) : (
           <svg viewBox={`0 0 ${w} ${h}`} className="w-full flex-1">
-            {/* Average line */}
-            <line
-              x1={padX}
-              y1={avgY}
-              x2={w - padX}
-              y2={avgY}
-              stroke="rgba(245, 158, 11, 0.55)"
-              strokeWidth="1"
-              strokeDasharray="3 3"
-            />
+            {showAvgLine && (
+              <line
+                x1={padX}
+                y1={avgY}
+                x2={w - padX}
+                y2={avgY}
+                stroke="rgba(245, 158, 11, 0.55)"
+                strokeWidth="1"
+                strokeDasharray="3 3"
+              />
+            )}
 
-            {/* Trend polyline */}
             <polyline
               fill="none"
-              stroke={config.settings.accentColor}
+              stroke={theme.accentColor}
               strokeWidth="2.4"
               strokeLinejoin="round"
               strokeLinecap="round"
               points={polyline}
             />
 
-            {/* Points */}
             {coords.map((c) => (
               <g key={c.lap.lap}>
                 <circle
                   cx={c.x}
                   cy={c.y}
                   r={c.lap.isBest ? 4.2 : 3}
-                  fill={c.lap.isBest ? '#a855f7' : config.settings.accentColor}
+                  fill={c.lap.isBest ? '#a855f7' : theme.accentColor}
                   stroke="#07090d"
                   strokeWidth="1"
                 />
-                <text
-                  x={c.x}
-                  y={h - 2}
-                  textAnchor="middle"
-                  fontSize="7"
-                  fill="#64748b"
-                  fontFamily="monospace"
-                >
-                  L{c.lap.lap}
-                </text>
+                {showLapLabels && (
+                  <text
+                    x={c.x}
+                    y={h - 2}
+                    textAnchor="middle"
+                    fontSize="7"
+                    fill="#64748b"
+                    fontFamily="monospace"
+                  >
+                    L{c.lap.lap}
+                  </text>
+                )}
               </g>
             ))}
           </svg>

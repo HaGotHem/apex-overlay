@@ -4,14 +4,17 @@ import { formatDelta, formatLapTime, formatVolume } from '../../utils/format';
 import type { WidgetProps } from '../types';
 
 export const LapHistoryWidget: React.FC<WidgetProps> = ({ telemetry, config, widgetConfig }) => {
-  const maxLaps = Number(widgetConfig.settings.maxLaps ?? 8);
+  const s = widgetConfig.settings;
+  const maxLaps = Number(s.maxLaps ?? 8);
+  const showSectors = s.showSectors !== false;
+  const showFuelUsed = s.showFuelUsed !== false;
+  const showDelta = s.showDelta !== false;
+
   const laps = [...telemetry.lapHistory].reverse().slice(0, maxLaps);
 
   return (
     <OverlayCard
       title="Lap History"
-      accentColor={config.settings.accentColor}
-      opacity={widgetConfig.opacity}
       noPadding
       badge={
         <span className="text-[10px] font-mono text-emerald-300 tabular-nums">
@@ -23,9 +26,9 @@ export const LapHistoryWidget: React.FC<WidgetProps> = ({ telemetry, config, wid
         <div className="grid grid-cols-[34px_82px_62px_1fr_54px] gap-1 px-2.5 py-1 text-[9px] uppercase text-slate-400 border-b border-white/5 bg-white/[0.02]">
           <span>Tour</span>
           <span>Chrono</span>
-          <span className="text-right">Delta</span>
-          <span className="text-center">Secteurs</span>
-          <span className="text-right">Fuel</span>
+          {showDelta ? <span className="text-right">Delta</span> : <span />}
+          {showSectors ? <span className="text-center">Secteurs</span> : <span />}
+          {showFuelUsed ? <span className="text-right">Fuel</span> : <span />}
         </div>
 
         <div className="flex-1 overflow-y-auto divide-y divide-white/[0.04]">
@@ -45,19 +48,35 @@ export const LapHistoryWidget: React.FC<WidgetProps> = ({ telemetry, config, wid
                 <span className={l.isBest ? 'text-purple-300' : 'text-white'}>
                   {formatLapTime(l.time)}
                 </span>
-                <span
-                  className={`text-right text-[10px] ${
-                    l.isBest ? 'text-purple-300' : l.deltaToBest < 0.35 ? 'text-emerald-400' : 'text-amber-300'
-                  }`}
-                >
-                  {l.isBest ? 'BEST' : formatDelta(l.deltaToBest)}
-                </span>
-                <span className="text-[9px] text-slate-400 text-center truncate">
-                  {l.sectors.map((s) => s.toFixed(1)).join(' · ')}
-                </span>
-                <span className="text-right text-[10px] text-slate-300">
-                  {formatVolume(l.fuelUsed, config.settings.units, 2)}
-                </span>
+                {showDelta ? (
+                  <span
+                    className={`text-right text-[10px] ${
+                      l.isBest
+                        ? 'text-purple-300'
+                        : l.deltaToBest < 0.35
+                        ? 'text-emerald-400'
+                        : 'text-amber-300'
+                    }`}
+                  >
+                    {l.isBest ? 'BEST' : formatDelta(l.deltaToBest)}
+                  </span>
+                ) : (
+                  <span />
+                )}
+                {showSectors ? (
+                  <span className="text-[9px] text-slate-400 text-center truncate">
+                    {l.sectors.map((sec) => sec.toFixed(1)).join(' · ')}
+                  </span>
+                ) : (
+                  <span />
+                )}
+                {showFuelUsed ? (
+                  <span className="text-right text-[10px] text-slate-300">
+                    {formatVolume(l.fuelUsed, config.settings.units, 2)}
+                  </span>
+                ) : (
+                  <span />
+                )}
               </div>
             ))
           )}

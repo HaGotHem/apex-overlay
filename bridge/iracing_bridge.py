@@ -251,6 +251,18 @@ class IRacingSharedMem:
         self.fuel_samples: List[float] = []
         self.pit_stop_counts: Dict[int, int] = {}
         self.prev_on_pit: Dict[int, bool] = {}
+        # Bottoming detection session trackers (reset on entering garage)
+        self.was_in_garage: bool = False
+        self.max_shock_front_mm: float = 0.0
+        self.max_shock_rear_mm: float = 0.0
+        self.bottoming_onset_kmh: Optional[float] = None
+        self.bottoming_front_onset_kmh: Optional[float] = None
+        self.bottoming_rear_onset_kmh: Optional[float] = None
+        self.bottoming_last_kmh: Optional[float] = None
+        self.max_speed_kmh: float = 0.0
+        self.bottoming_event_count: int = 0
+        self.prev_bottoming: bool = False
+        self.bottoming_events: List[Dict[str, Any]] = []
 
     def connect(self) -> bool:
         if self.mm is not None:
@@ -695,6 +707,121 @@ class IRacingSharedMem:
 
         class_drivers = [d for d in drivers if d["classId"] == player_class_id]
 
+        # Bottoming / Ride Height & Suspension Telemetry
+        is_in_garage = bool(g("IsInGarage", False))
+        if is_in_garage and not self.was_in_garage:
+            self.bottoming_onset_kmh = None
+            self.bottoming_front_onset_kmh = None
+            self.bottoming_rear_onset_kmh = None
+            self.bottoming_last_kmh = None
+            self.max_speed_kmh = 0.0
+            self.bottoming_event_count = 0
+            self.prev_bottoming = False
+            self.bottoming_events = []
+            self.max_shock_front_mm = 0.0
+            self.max_shock_rear_mm = 0.0
+        self.was_in_garage = is_in_garage
+
+        lf_rh = float(g("LFrideHeight", 0.0)) * 1000.0
+        rf_rh = float(g("RFrideHeight", 0.0)) * 1000.0
+        lr_rh = float(g("LRrideHeight", 0.0)) * 1000.0
+        rr_rh = float(g("RRrideHeight", 0.0)) * 1000.0
+        has_cfsr = "CFSRrideHeight" in self.var_headers
+        cfsr_rh = float(g("CFSRrideHeight", 0.0)) * 1000.0 if has_cfsr else 0.0
+
+        lf_sd = max(0.0, float(g("LFshockDefl", 0.0)) * 1000.0)
+        rf_sd = max(0.0, float(g("RFshockDefl", 0.0)) * 1000.0)
+        lr_sd = max(0.0, float(g("LRshockDefl", 0.0)) * 1000.0)
+        rr_sd = max(0.0, float(g("RRshockDefl", 0.0)) * 1000.0)
+        vert_g = float(g("VertAccel", 9.81)) / 9.80665
+
+        has_rh = any(
+            name in self.var_headers for name in ("LFrideHeight", "RFrideHeight", "CFSRrideHeight")
+        ) and (max(abs(lf_rh), abs(rf_rh), abs(lr_rh), abs(rr_rh), abs(cfsr_rh)) > 0.01)
+
+        if not is_in_garage and speed_kmh > self.max_speed_kmh:
+            self.max_speed_kmh = speed_kmh
+
+        if has_rh:
+            bot_source = "rideHeight"
+            front_candidates = [v for v in (lf_rh, rf_rh) if v > -50.0]
+            if has_cfsr and abs(cfsr_rh) > 0.01:
+                front_candidates.append(cfsr_rh)
+            front_rh = min(front_candidates) if front_candidates else 0.0
+            rear_rh = min(lr_rh, rr_rh)
+            front_bot = speed_kmh >= 80.0 and front_rh <= 2.5
+            rear_bot = speed_kmh >= 80.0 and rear_rh <= 2.5
+            corners_mm = {
+                "fl": round(lf_rh, 1),
+                "fr": round(rf_rh, 1),
+                "rl": round(lr_rh, 1),
+                "rr": round(rr_rh, 1),
+            }
+            splitter_rh = round(cfsr_rh, 1) if (has_cfsr and abs(cfsr_rh) > 0.01) else None
+        else:
+            bot_source = "suspension"
+            front_shock = max(lf_sd, rf_sd)
+            rear_shock = max(lr_sd, rr_sd)
+            if not is_in_garage and speed_kmh > 60.0:
+                if front_shock > self.max_shock_front_mm:
+                    self.max_shock_front_mm = front_shock
+                if rear_shock > self.max_shock_rear_mm:
+                    self.max_shock_rear_mm = rear_shock
+
+            f_ratio = min(1.0, front_shock / self.max_shock_front_mm) if self.max_shock_front_mm > 1.0 else 0.0
+            r_ratio = min(1.0, rear_shock / self.max_shock_rear_mm) if self.max_shock_rear_mm > 1.0 else 0.0
+            front_rh = max(0.0, (1.0 - f_ratio) * 45.0)
+            rear_rh = max(0.0, (1.0 - r_ratio) * 55.0)
+            front_bot = (
+                speed_kmh >= 120.0
+                and self.max_shock_front_mm > 15.0
+                and front_shock >= self.max_shock_front_mm * 0.96
+                and vert_g > 1.35
+            )
+            rear_bot = (
+                speed_kmh >= 120.0
+                and self.max_shock_rear_mm > 15.0
+                and rear_shock >= self.max_shock_rear_mm * 0.96
+                and vert_g > 1.35
+            )
+            corners_mm = {
+                "fl": round(front_rh, 1),
+                "fr": round(front_rh, 1),
+                "rl": round(rear_rh, 1),
+                "rr": round(rear_rh, 1),
+            }
+            splitter_rh = None
+
+        is_bot = front_bot or rear_bot
+        if is_bot and not is_in_garage:
+            self.bottoming_last_kmh = round(speed_kmh, 1)
+            if speed_kmh >= 120.0:
+                if self.bottoming_onset_kmh is None or speed_kmh < self.bottoming_onset_kmh:
+                    self.bottoming_onset_kmh = round(speed_kmh, 1)
+                if front_bot and (self.bottoming_front_onset_kmh is None or speed_kmh < self.bottoming_front_onset_kmh):
+                    self.bottoming_front_onset_kmh = round(speed_kmh, 1)
+                if rear_bot and (self.bottoming_rear_onset_kmh is None or speed_kmh < self.bottoming_rear_onset_kmh):
+                    self.bottoming_rear_onset_kmh = round(speed_kmh, 1)
+
+            if not self.prev_bottoming:
+                self.bottoming_event_count += 1
+                zone = "both" if (front_bot and rear_bot) else ("front" if front_bot else "rear")
+                self.bottoming_events.append(
+                    {
+                        "speedKmh": round(speed_kmh, 1),
+                        "zone": zone,
+                        "minHeightMm": round(min(front_rh, rear_rh), 1),
+                        "lap": max(1, player_lap),
+                        "lapDistPct": round(max(0.0, player_pct), 4),
+                    }
+                )
+                if len(self.bottoming_events) > 8:
+                    self.bottoming_events.pop(0)
+        self.prev_bottoming = is_bot
+
+        min_rh = min(front_rh, rear_rh)
+        severity_pct = 100.0 if min_rh <= 0.5 else (max(0.0, min(100.0, (12.0 - min_rh) / 11.5 * 100.0)) if is_bot or min_rh < 12.0 else 0.0)
+
         return {
             "timestamp": int(time.time() * 1000),
             "source": "iracing",
@@ -832,6 +959,30 @@ class IRacingSharedMem:
                 "carLeftRight": clr_state,
                 "nearestAheadSec": round(min(ahead), 2) if ahead else None,
                 "nearestBehindSec": round(min(behind), 2) if behind else None,
+                "bottoming": {
+                    "isBottoming": is_bot,
+                    "frontBottoming": front_bot,
+                    "rearBottoming": rear_bot,
+                    "source": bot_source,
+                    "frontRideHeightMm": round(front_rh, 1),
+                    "rearRideHeightMm": round(rear_rh, 1),
+                    "splitterRideHeightMm": splitter_rh,
+                    "cornersMm": corners_mm,
+                    "shockDeflMm": {
+                        "fl": round(lf_sd, 1),
+                        "fr": round(rf_sd, 1),
+                        "rl": round(lr_sd, 1),
+                        "rr": round(rr_sd, 1),
+                    },
+                    "onsetSpeedKmh": self.bottoming_onset_kmh,
+                    "frontOnsetSpeedKmh": self.bottoming_front_onset_kmh,
+                    "rearOnsetSpeedKmh": self.bottoming_rear_onset_kmh,
+                    "lastBottomingSpeedKmh": self.bottoming_last_kmh,
+                    "maxSpeedObservedKmh": round(self.max_speed_kmh, 1),
+                    "eventCount": self.bottoming_event_count,
+                    "severityPct": round(severity_pct, 0),
+                    "recentEvents": list(self.bottoming_events),
+                },
             },
             "drivers": drivers,
             "relative": relative,

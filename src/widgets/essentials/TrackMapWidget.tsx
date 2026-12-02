@@ -1,21 +1,33 @@
 import React from 'react';
 import { OverlayCard } from '../../components/OverlayCard';
+import { useWidgetTheme } from '../../context/ThemeContext';
 import { buildSvgPath, getTrackGeometry, sampleTrackPoint } from '../../utils/trackPaths';
 import type { WidgetProps } from '../types';
 
-export const TrackMapWidget: React.FC<WidgetProps> = ({ telemetry, config, widgetConfig }) => {
+export const TrackMapWidget: React.FC<WidgetProps> = ({ telemetry, widgetConfig }) => {
+  const theme = useWidgetTheme();
+  const s = widgetConfig.settings;
   const geom = getTrackGeometry(telemetry.session.trackName);
   const trackPath = buildSvgPath(geom.points, true);
   const pitPath = geom.pitPoints ? buildSvgPath(geom.pitPoints, false) : '';
   const startPt = sampleTrackPoint(geom.points, 0);
-  const showNumbers = widgetConfig.settings.showNumbers !== false;
-  const showPitLane = widgetConfig.settings.showPitLane !== false;
+
+  const showNumbers = s.showNumbers !== false;
+  const showPitLane = s.showPitLane !== false;
+  const dotSize = Number(s.dotSize ?? 3.2);
+  const highlightClass = String(s.highlightClass ?? 'all');
+
+  const playerClassId = telemetry.drivers.find((d) => d.isPlayer)?.classId;
+  const visibleOthers = telemetry.drivers.filter(
+    (d) =>
+      !d.isPlayer &&
+      !d.isInGarage &&
+      (highlightClass !== 'player' || d.classId === playerClassId)
+  );
 
   return (
     <OverlayCard
       title={telemetry.session.trackName}
-      accentColor={config.settings.accentColor}
-      opacity={widgetConfig.opacity}
       badge={
         <span className="text-[10px] font-mono text-slate-400">
           {telemetry.session.trackLengthKm.toFixed(2)} km
@@ -24,7 +36,6 @@ export const TrackMapWidget: React.FC<WidgetProps> = ({ telemetry, config, widge
     >
       <div className="w-full h-full flex items-center justify-center">
         <svg viewBox="4 6 92 88" className="w-full h-full overflow-visible">
-          {/* Pit lane */}
           {showPitLane && pitPath && (
             <path
               d={pitPath}
@@ -36,7 +47,6 @@ export const TrackMapWidget: React.FC<WidgetProps> = ({ telemetry, config, widge
             />
           )}
 
-          {/* Track outline shadow */}
           <path
             d={trackPath}
             fill="none"
@@ -44,7 +54,6 @@ export const TrackMapWidget: React.FC<WidgetProps> = ({ telemetry, config, widge
             strokeWidth="5.2"
             strokeLinejoin="round"
           />
-          {/* Track surface */}
           <path
             d={trackPath}
             fill="none"
@@ -53,54 +62,57 @@ export const TrackMapWidget: React.FC<WidgetProps> = ({ telemetry, config, widge
             strokeLinejoin="round"
           />
 
-          {/* Start/Finish marker */}
           <circle cx={startPt.x} cy={startPt.y} r="2.2" fill="#ffffff" />
 
-          {/* Other drivers */}
-          {telemetry.drivers
-            .filter((d) => !d.isPlayer && !d.isInGarage)
-            .map((d) => {
-              const pt = sampleTrackPoint(geom.points, d.lapDistPct);
-              return (
-                <g key={d.carIdx}>
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={showNumbers ? 3.2 : 2.3}
-                    fill={d.classColor}
-                    stroke="#07090d"
-                    strokeWidth="0.7"
-                    opacity={d.onPitRoad ? 0.5 : 0.95}
-                  />
-                  {showNumbers && (
-                    <text
-                      x={pt.x}
-                      y={pt.y + 1.1}
-                      textAnchor="middle"
-                      fontSize="3.1"
-                      fontWeight="700"
-                      fill="#ffffff"
-                    >
-                      {d.carNumber}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-
-          {/* Player marker on top */}
-          {(() => {
-            const pt = sampleTrackPoint(geom.points, telemetry.player.lapDistPct);
+          {visibleOthers.map((d) => {
+            const pt = sampleTrackPoint(geom.points, d.lapDistPct);
             return (
-              <g>
-                <circle cx={pt.x} cy={pt.y} r="5.5" fill="rgba(0, 212, 255, 0.28)" />
-                <circle cx={pt.x} cy={pt.y} r="3.6" fill="#00d4ff" stroke="#ffffff" strokeWidth="1" />
+              <g key={d.carIdx}>
+                <circle
+                  cx={pt.x}
+                  cy={pt.y}
+                  r={showNumbers ? dotSize : dotSize * 0.72}
+                  fill={d.classColor}
+                  stroke="#07090d"
+                  strokeWidth="0.7"
+                  opacity={d.onPitRoad ? 0.5 : 0.95}
+                />
                 {showNumbers && (
                   <text
                     x={pt.x}
                     y={pt.y + 1.1}
                     textAnchor="middle"
-                    fontSize="3.2"
+                    fontSize={Math.max(2.6, dotSize * 0.95)}
+                    fontWeight="700"
+                    fill="#ffffff"
+                  >
+                    {d.carNumber}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+
+          {(() => {
+            const pt = sampleTrackPoint(geom.points, telemetry.player.lapDistPct);
+            const r = dotSize * 1.12;
+            return (
+              <g>
+                <circle cx={pt.x} cy={pt.y} r={r * 1.55} fill={`${theme.accentColor}44`} />
+                <circle
+                  cx={pt.x}
+                  cy={pt.y}
+                  r={r}
+                  fill={theme.accentColor}
+                  stroke="#ffffff"
+                  strokeWidth="1"
+                />
+                {showNumbers && (
+                  <text
+                    x={pt.x}
+                    y={pt.y + 1.1}
+                    textAnchor="middle"
+                    fontSize={Math.max(2.8, dotSize)}
                     fontWeight="800"
                     fill="#020617"
                   >

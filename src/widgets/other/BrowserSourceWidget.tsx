@@ -5,13 +5,23 @@ import type { WidgetProps } from '../types';
 
 export const BrowserSourceWidget: React.FC<WidgetProps> = ({ config, widgetConfig }) => {
   const url = config.settings.browserSourceUrl.trim();
-  const obsBase = `http://127.0.0.1:${config.settings.serverPort}/#/overlay/standings`;
+  const showBorder = widgetConfig.settings.showBorder !== false;
+  const obsBase = `http://127.0.0.1:${config.settings.serverPort}/#/overlay/standings?obs=1`;
+
+  if (!showBorder && url) {
+    return (
+      <iframe
+        src={url}
+        title="Custom Browser Source"
+        className="w-full h-full border-0 bg-transparent"
+        sandbox="allow-scripts allow-same-origin"
+      />
+    );
+  }
 
   return (
     <OverlayCard
       title="Browser Source"
-      accentColor={config.settings.accentColor}
-      opacity={widgetConfig.opacity}
       noPadding={Boolean(url)}
       badge={
         <span className="text-[10px] font-mono text-cyan-300">

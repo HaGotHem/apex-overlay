@@ -1,13 +1,18 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { useWidgetTheme } from '../../context/ThemeContext';
 import { formatGap } from '../../utils/format';
 import type { WidgetProps } from '../types';
 
 export const TrafficWarningWidget: React.FC<WidgetProps> = ({ telemetry, widgetConfig }) => {
-  const threshold = Number(widgetConfig.settings.thresholdSec ?? 3.5);
+  const theme = useWidgetTheme();
+  const s = widgetConfig.settings;
+  const threshold = Number(s.thresholdSec ?? 3.5);
+  const hideWhenClear = s.hideWhenClear === true;
+  const showCarNumber = s.showCarNumber !== false;
+
   const playerDriver = telemetry.drivers.find((d) => d.isPlayer);
 
-  // Detect faster class cars behind within threshold seconds
   const approaching = telemetry.relative
     .filter(
       (d) =>
@@ -22,10 +27,16 @@ export const TrafficWarningWidget: React.FC<WidgetProps> = ({ telemetry, widgetC
   const fastest = approaching[0];
 
   if (!fastest) {
+    if (hideWhenClear) return null;
     return (
       <div
-        className="w-full h-full rounded-xl border border-white/10 px-4 flex items-center justify-between text-slate-400 text-xs"
-        style={{ backgroundColor: `rgba(10, 13, 20, ${widgetConfig.opacity * 0.7})` }}
+        data-theme-mode={theme.mode}
+        className="w-full h-full border px-4 flex items-center justify-between text-slate-400 text-xs"
+        style={{
+          backgroundColor: `rgba(${theme.bgRgb}, ${theme.effectiveOpacity * 0.8})`,
+          borderColor: theme.borderColor,
+          borderRadius: `${theme.borderRadius}px`,
+        }}
       >
         <span className="font-semibold uppercase tracking-wider">Traffic Warning</span>
         <span className="font-mono text-emerald-400">AUCUNE APPROCHE RAPIDE</span>
@@ -35,8 +46,11 @@ export const TrafficWarningWidget: React.FC<WidgetProps> = ({ telemetry, widgetC
 
   return (
     <div
-      className="w-full h-full rounded-xl border-2 border-blue-400 bg-blue-600/90 px-4 flex items-center justify-between text-white shadow-2xl animate-pulse tabular-nums"
-      style={{ opacity: widgetConfig.opacity }}
+      className="w-full h-full border-2 border-blue-400 bg-blue-600/90 px-4 flex items-center justify-between text-white shadow-2xl animate-pulse tabular-nums"
+      style={{
+        opacity: theme.effectiveOpacity,
+        borderRadius: `${theme.borderRadius}px`,
+      }}
     >
       <div className="flex items-center gap-2.5 min-w-0">
         <AlertTriangle className="w-6 h-6 text-amber-300 shrink-0" />
@@ -44,9 +58,11 @@ export const TrafficWarningWidget: React.FC<WidgetProps> = ({ telemetry, widgetC
           <div className="text-xs font-black uppercase tracking-wider">
             CLASSE {fastest.className} EN APPROCHE
           </div>
-          <div className="text-[11px] text-blue-100 truncate">
-            #{fastest.carNumber} {fastest.shortName}
-          </div>
+          {showCarNumber && (
+            <div className="text-[11px] text-blue-100 truncate">
+              #{fastest.carNumber} {fastest.shortName}
+            </div>
+          )}
         </div>
       </div>
 

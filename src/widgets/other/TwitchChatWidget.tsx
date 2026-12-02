@@ -18,8 +18,14 @@ const DEMO_MESSAGES: ChatMsg[] = [
 ];
 
 export const TwitchChatWidget: React.FC<WidgetProps> = ({ config, widgetConfig }) => {
+  const s = widgetConfig.settings;
   const channel = config.settings.twitchChannel.trim().toLowerCase().replace(/^#/, '');
-  const maxMessages = Number(widgetConfig.settings.maxMessages ?? 25);
+  const maxMessages = Number(s.maxMessages ?? 25);
+  const showTimestamps = s.showTimestamps !== false;
+  const fontSize = String(s.fontSize ?? 'sm');
+  const textSizeClass =
+    fontSize === 'lg' ? 'text-sm' : fontSize === 'md' ? 'text-xs' : 'text-[11px]';
+
   const [messages, setMessages] = useState<ChatMsg[]>(DEMO_MESSAGES);
   const [status, setStatus] = useState<'demo' | 'connecting' | 'connected'>('demo');
 
@@ -60,7 +66,9 @@ export const TwitchChatWidget: React.FC<WidgetProps> = ({ config, widgetConfig }
           const msgMatch = line.match(/PRIVMSG #[^ ]+ :(.*)$/);
           if (msgMatch) {
             const now = new Date();
-            const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(
+              now.getMinutes()
+            ).padStart(2, '0')}`;
             const entry: ChatMsg = {
               id: `${Date.now()}-${Math.random()}`,
               user: nameMatch?.[1] || 'Viewer',
@@ -89,8 +97,6 @@ export const TwitchChatWidget: React.FC<WidgetProps> = ({ config, widgetConfig }
   return (
     <OverlayCard
       title={channel ? `Twitch · #${channel}` : 'Twitch Chat'}
-      accentColor="#a855f7"
-      opacity={widgetConfig.opacity}
       badge={
         <span className="flex items-center gap-1 text-[10px] font-mono text-purple-300">
           <MessageSquare className="w-3 h-3" />
@@ -98,10 +104,12 @@ export const TwitchChatWidget: React.FC<WidgetProps> = ({ config, widgetConfig }
         </span>
       }
     >
-      <div className="h-full flex flex-col justify-end gap-1.5 overflow-y-auto text-xs">
+      <div className={`h-full flex flex-col justify-end gap-1.5 overflow-y-auto ${textSizeClass}`}>
         {messages.map((m) => (
           <div key={m.id} className="leading-snug break-words">
-            <span className="text-[10px] font-mono text-slate-500 mr-1.5">{m.time}</span>
+            {showTimestamps && (
+              <span className="text-[10px] font-mono text-slate-500 mr-1.5">{m.time}</span>
+            )}
             <span className="font-bold mr-1.5" style={{ color: m.color }}>
               {m.user}:
             </span>

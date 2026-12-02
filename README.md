@@ -1,21 +1,122 @@
 # ApexOverlay — Suite d'overlays télémétrie open-source pour iRacing
 
-Application desktop Windows (Electron + React + TypeScript + pont télémétrie Python officiel iRacing SDK) **100 % locale, gratuite et sans connexion/compte**, regroupant **39 widgets d'overlay** répartis en 7 catégories, avec support **click-through** au-dessus d'iRacing, **OBS Browser Source** et **mode Simulation Démo**.
+Application desktop Windows (Electron + React + TypeScript + pont télémétrie Python officiel iRacing SDK) **100 % locale, gratuite et sans aucun compte/connexion**, regroupant **46 widgets d'overlay personnalisables** répartis en 8 catégories, **6 thèmes visuels globaux**, une suite complète **Spotter & Crew Chief (avec voix locale FR/EN)**, la **détection de talonnage (Bottoming)** avec vitesse seuil, le support **click-through** au-dessus d'iRacing, **OBS Browser Source** et un **mode Simulation Démo**.
 
-## Fonctionnalités (39 overlays)
+![ApexOverlay Control Panel](docs/control-panel.png)
 
-- **Essentiels** : Standings (multiclasse, SOF, iRating/SR, pits), Relative, Fuel Calculator, Pedals, Inputs Graph (frein/accélérateur/volant/ABS temps réel), Track Map, Wind
-- **Chronos** : Timing Tower, Standings Ticker, Battle, Session Clock
-- **Stratégie et stands** : Pit Lights & Limiter, Pit Window, Pit Stall Assist, Tyres (températures I/M/O, usure, pressions), Track Conditions
-- **Pilotage** : Speed · Gear · RPM, Race Dashboard, Delta, Friction Circle (G-Force), Boost & Battery (ERS/DRS/P2P), Damage, Race Card, Custom Readout
-- **Environnement** : Radar 360°, Side Bars, Car Alongside (spotter), Zoom Map, Lap Strip, Flags, Marshal Panel LED, Traffic Warning multiclasse
-- **Analyse des tours** : Lap History, Lap Trend, Consistency
-- **Autres** : Browser Source, Twitch Chat (lecture IRC anonyme sans OAuth), Stream Counters, Garage Cover (cache-setup automatique sur `IsInGarage`)
+---
 
-## Prérequis & Utilisation
+## Points forts
 
-1. **Installer les dépendances** :
+- **46 widgets d'overlay** couvrant classement multiclasse avec séparateurs de classe, stratégie, pilotage, talonnage (bottoming), environnement, analyse des tours, stream et Spotter / Crew Chief.
+- **6 thèmes visuels globaux** appliqués instantanément à tous les widgets + réglages globaux (couleur d'accent, rayon des coins, taille de police, en-têtes, flou glassmorphism).
+- **Customisation complète par widget** : opacité, échelle, taille de police locale, couleur d'accent propre, en-tête (hériter / afficher / masquer), rayon des coins, mode compact, affichage hors piste, position/dimensions et options métier dédiées par widget.
+- **Suite Spotter & Crew Chief** : radar 360° angles morts, radio ingénieur temps réel, consignes tactiques (`PUSH`, `LIFT & COAST`, `BOX THIS LAP`, `DEFEND`), arcs de proximité, surveillance incidents/pénalités, prédiction de sortie des stands et **synthèse vocale locale Windows TTS (FR / EN)**.
+- **0 % connexion / 100 % local** : lit directement la mémoire partagée officielle iRacing (`Local\IRSDKMemMapFileName`) sans aucun identifiant ni serveur distant.
+- **OBS Browser Source natif** : chaque widget est exposé en local sur `http://127.0.0.1:19850/#/overlay/<id>?obs=1` avec fond transparent.
+
+---
+
+## Thèmes globaux (6 préréglages)
+
+| Motorsport Dark | F1 Broadcast TV | GT3 Carbon |
+| :---: | :---: | :---: |
+| ![Motorsport Dark](docs/themes/motorsport-dark.png) | ![F1 Broadcast TV](docs/themes/f1-broadcast.png) | ![GT3 Carbon](docs/themes/gt3-cockpit.png) |
+
+| Neon Telemetry | Ultra-Minimal HUD | Clair / Haute Lisibilité |
+| :---: | :---: | :---: |
+| ![Neon Telemetry](docs/themes/cyber-neon.png) | ![Ultra-Minimal HUD](docs/themes/minimal-transparent.png) | ![Clair Haute Lisibilité](docs/themes/high-contrast-day.png) |
+
+---
+
+## Galerie complète des 46 widgets
+
+### 1. Essentiels (7)
+
+| Standings | Relative | Fuel Calculator |
+| :---: | :---: | :---: |
+| ![Standings](docs/widgets/standings.png) | ![Relative](docs/widgets/relative.png) | ![Fuel Calculator](docs/widgets/fuel-calculator.png) |
+
+| Pedals | Inputs Graph | Track Map | Wind |
+| :---: | :---: | :---: | :---: |
+| ![Pedals](docs/widgets/pedals.png) | ![Inputs Graph](docs/widgets/inputs-graph.png) | ![Track Map](docs/widgets/track-map.png) | ![Wind](docs/widgets/wind.png) |
+
+### 2. Spotter & Crew Chief (6)
+
+| Spotter 360° HUD | Crew Chief Radio | Race Engineer Brief |
+| :---: | :---: | :---: |
+| ![Spotter 360 HUD](docs/widgets/spotter-hud.png) | ![Crew Chief Radio](docs/widgets/crew-chief-radio.png) | ![Race Engineer Brief](docs/widgets/race-engineer-brief.png) |
+
+| Spotter Arcs | Incidents & Pénalités | Pit Strategy Board |
+| :---: | :---: | :---: |
+| ![Spotter Arcs](docs/widgets/spotter-proximity-arcs.png) | ![Incidents et Pénalités](docs/widgets/incident-penalty-watch.png) | ![Pit Strategy Board](docs/widgets/pit-strategy-board.png) |
+
+### 3. Chronos (4)
+
+| Timing Tower | Battle | Session Clock |
+| :---: | :---: | :---: |
+| ![Timing Tower](docs/widgets/timing-tower.png) | ![Battle](docs/widgets/battle.png) | ![Session Clock](docs/widgets/session-clock.png) |
+
+**Standings Ticker :**
+![Standings Ticker](docs/widgets/standings-ticker.png)
+
+### 4. Stratégie et stands (5)
+
+| Pit Lights | Pit Window | Pit Stall Assist |
+| :---: | :---: | :---: |
+| ![Pit Lights](docs/widgets/pit-lights.png) | ![Pit Window](docs/widgets/pit-window.png) | ![Pit Stall Assist](docs/widgets/pit-stall-assist.png) |
+
+| Tyres | Track Conditions |
+| :---: | :---: |
+| ![Tyres](docs/widgets/tyres.png) | ![Track Conditions](docs/widgets/track-conditions.png) |
+
+### 5. Pilotage (9)
+
+| Speed · Gear · RPM | Race Dashboard | Delta | Friction Circle |
+| :---: | :---: | :---: | :---: |
+| ![Speed Gear RPM](docs/widgets/speed-gear-rpm.png) | ![Race Dashboard](docs/widgets/race-dashboard.png) | ![Delta](docs/widgets/delta.png) | ![Friction Circle](docs/widgets/friction-circle.png) |
+
+| Boost & Battery | Damage | Race Card | Custom Readout |
+| :---: | :---: | :---: | :---: |
+| ![Boost Battery](docs/widgets/boost-battery.png) | ![Damage](docs/widgets/damage.png) | ![Race Card](docs/widgets/race-card.png) | ![Custom Readout](docs/widgets/custom-readout.png) |
+
+| Bottoming / Talonnage |
+| :---: |
+| ![Bottoming / Talonnage](docs/widgets/bottoming-detector.png) |
+
+### 6. Environnement (8)
+
+| Radar | Side Bars | Car Alongside | Zoom Map |
+| :---: | :---: | :---: | :---: |
+| ![Radar](docs/widgets/radar.png) | ![Side Bars](docs/widgets/side-bars.png) | ![Car Alongside](docs/widgets/car-alongside.png) | ![Zoom Map](docs/widgets/zoom-map.png) |
+
+| Flags | Marshal Panel | Traffic Warning |
+| :---: | :---: | :---: |
+| ![Flags](docs/widgets/flags.png) | ![Marshal Panel](docs/widgets/marshal-panel.png) | ![Traffic Warning](docs/widgets/traffic-warning.png) |
+
+**Lap Strip :**
+![Lap Strip](docs/widgets/lap-strip.png)
+
+### 7. Analyse des tours (3)
+
+| Lap History | Lap Trend | Consistency |
+| :---: | :---: | :---: |
+| ![Lap History](docs/widgets/lap-history.png) | ![Lap Trend](docs/widgets/lap-trend.png) | ![Consistency](docs/widgets/consistency.png) |
+
+### 8. Autres & Stream (4)
+
+| Browser Source | Twitch Chat | Stream Counters | Garage Cover |
+| :---: | :---: | :---: | :---: |
+| ![Browser Source](docs/widgets/browser-source.png) | ![Twitch Chat](docs/widgets/twitch-chat.png) | ![Stream Counters](docs/widgets/stream-counters.png) | ![Garage Cover](docs/widgets/garage-cover.png) |
+
+---
+
+## Installation & Lancement
+
+1. **Cloner et installer les dépendances** :
    ```bash
+   git clone https://github.com/HaGotHem/apex-overlay.git
+   cd apex-overlay
    npm install
    ```
 2. **Compiler et lancer l'application** :
@@ -23,16 +124,20 @@ Application desktop Windows (Electron + React + TypeScript + pont télémétrie 
    npm start
    ```
    *(Ou `npm run dev` en mode développement avec rechargement à chaud.)*
-3. **Exporter en installateur Windows (.exe)** :
+3. **Exporter en installateur Windows (`.exe`)** :
    ```bash
    npm run package
+   ```
+4. **Regénérer toutes les captures PNG (`docs/`)** :
+   ```bash
+   npm run capture:widgets
    ```
 
 ## Configuration iRacing
 
-- Dans iRacing → Options → Graphics, activez **Windowed** + **Borderless** (Fenêtré sans bordures) pour que les overlays transparents restent visibles au-dessus du jeu.
-- Le pont télémétrie (`bridge/iracing_bridge.py`) lit directement la mémoire partagée publique d'iRacing (`Local\IRSDKMemMapFileName`) avec la bibliothèque standard Python 3 (aucun `pip install` requis).
-- Utilisez le sélecteur **iRacing Live / Simulation Démo** en haut de la fenêtre pour positionner et personnaliser vos overlays même quand iRacing est fermé.
+- Dans iRacing → **Options → Graphics**, activez **Windowed** + **Borderless** (Fenêtré sans bordures) afin que les fenêtres transparentes s'affichent par-dessus le jeu.
+- Le pont télémétrie ([`bridge/iracing_bridge.py`](bridge/iracing_bridge.py)) lit la mémoire partagée publique d'iRacing (`Local\IRSDKMemMapFileName`) avec Python 3 standard (aucun `pip install` requis).
+- Utilisez le sélecteur **iRacing Live / Démo** en haut de l'application pour configurer vos overlays hors session.
 
 ## Raccourcis clavier globaux
 
@@ -41,4 +146,6 @@ Application desktop Windows (Electron + React + TypeScript + pont télémétrie 
 
 ## OBS Studio (Browser Source)
 
-Chaque widget est servi automatiquement en local sur `http://127.0.0.1:19850/#/overlay/<id>?obs=1` (fond transparent natif). Cliquez sur **URL OBS** dans le panneau de contrôle pour copier le lien direct du widget sélectionné.
+Chaque widget est accessible en local à l'adresse :
+`http://127.0.0.1:19850/#/overlay/<id>?obs=1`
+Cliquez sur **URL OBS** dans le panneau de contrôle pour copier directement le lien du widget sélectionné.

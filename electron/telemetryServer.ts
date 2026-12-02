@@ -22,15 +22,17 @@ export class TelemetryServer {
   private wss: WebSocketServer | null = null;
   private port: number;
   private getConfig: () => AppConfig;
+  private distDir?: string;
   private lastTelemetry: TelemetryState | null = null;
 
-  constructor(port: number, getConfig: () => AppConfig) {
+  constructor(port: number, getConfig: () => AppConfig, distDir?: string) {
     this.port = port;
     this.getConfig = getConfig;
+    this.distDir = distDir;
   }
 
   public start(): void {
-    const distDir = path.join(app.getAppPath(), 'dist');
+    const distDir = this.distDir ?? path.join(app.getAppPath(), 'dist');
 
     this.server = http.createServer((req, res) => {
       const reqUrl = new URL(req.url ?? '/', `http://127.0.0.1:${this.port}`);

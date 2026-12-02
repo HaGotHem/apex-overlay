@@ -245,6 +245,9 @@ export interface TelemetryState {
     carLeftRight: CarLeftRightState;
     nearestAheadSec: number | null;
     nearestBehindSec: number | null;
+
+    // Suspension & Bottoming (Talonnage)
+    bottoming: BottomingTelemetry;
   };
 
   drivers: DriverEntry[];
@@ -253,6 +256,35 @@ export interface TelemetryState {
   lapHistory: LapRecord[];
   /** Custom telemetry map for Custom Readout widget */
   rawValues: Record<string, { value: number | string; unit: string; label: string }>;
+}
+
+export interface BottomingEvent {
+  speedKmh: number;
+  zone: 'front' | 'rear' | 'both';
+  minHeightMm: number;
+  lap: number;
+  lapDistPct: number;
+}
+
+export interface BottomingTelemetry {
+  isBottoming: boolean;
+  frontBottoming: boolean;
+  rearBottoming: boolean;
+  /** 'rideHeight' si LFrideHeight/CFSRrideHeight sont fournis par iRacing, sinon 'suspension' (fallback shock deflection + vertG) */
+  source: 'rideHeight' | 'suspension';
+  frontRideHeightMm: number;
+  rearRideHeightMm: number;
+  splitterRideHeightMm: number | null;
+  cornersMm: { fl: number; fr: number; rl: number; rr: number };
+  shockDeflMm: { fl: number; fr: number; rl: number; rr: number };
+  onsetSpeedKmh: number | null;
+  frontOnsetSpeedKmh: number | null;
+  rearOnsetSpeedKmh: number | null;
+  lastBottomingSpeedKmh: number | null;
+  maxSpeedObservedKmh: number;
+  eventCount: number;
+  severityPct: number; // 0..100
+  recentEvents: BottomingEvent[];
 }
 
 export interface InputSample {

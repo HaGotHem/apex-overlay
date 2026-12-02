@@ -1,8 +1,9 @@
 import React from 'react';
+import { WidgetThemeProvider } from '../context/ThemeContext';
 import type { WidgetId } from '../types/overlay';
 import type { WidgetProps } from '../widgets/types';
 
-// Essentiels
+// Essentiels (7)
 import { StandingsWidget } from '../widgets/essentials/StandingsWidget';
 import { RelativeWidget } from '../widgets/essentials/RelativeWidget';
 import { FuelCalculatorWidget } from '../widgets/essentials/FuelCalculatorWidget';
@@ -11,20 +12,20 @@ import { InputsGraphWidget } from '../widgets/essentials/InputsGraphWidget';
 import { TrackMapWidget } from '../widgets/essentials/TrackMapWidget';
 import { WindWidget } from '../widgets/essentials/WindWidget';
 
-// Chronos
+// Chronos (4)
 import { TimingTowerWidget } from '../widgets/timing/TimingTowerWidget';
 import { StandingsTickerWidget } from '../widgets/timing/StandingsTickerWidget';
 import { BattleWidget } from '../widgets/timing/BattleWidget';
 import { SessionClockWidget } from '../widgets/timing/SessionClockWidget';
 
-// Stratégie et stands
+// Stratégie et stands (5)
 import { PitLightsWidget } from '../widgets/strategy/PitLightsWidget';
 import { PitWindowWidget } from '../widgets/strategy/PitWindowWidget';
 import { PitStallAssistWidget } from '../widgets/strategy/PitStallAssistWidget';
 import { TyresWidget } from '../widgets/strategy/TyresWidget';
 import { TrackConditionsWidget } from '../widgets/strategy/TrackConditionsWidget';
 
-// Pilotage
+// Pilotage (8)
 import { SpeedGearRpmWidget } from '../widgets/driving/SpeedGearRpmWidget';
 import { RaceDashboardWidget } from '../widgets/driving/RaceDashboardWidget';
 import { DeltaWidget } from '../widgets/driving/DeltaWidget';
@@ -33,8 +34,9 @@ import { BoostBatteryWidget } from '../widgets/driving/BoostBatteryWidget';
 import { DamageWidget } from '../widgets/driving/DamageWidget';
 import { RaceCardWidget } from '../widgets/driving/RaceCardWidget';
 import { CustomReadoutWidget } from '../widgets/driving/CustomReadoutWidget';
+import { BottomingDetectorWidget } from '../widgets/driving/BottomingDetectorWidget';
 
-// Environnement
+// Environnement (8)
 import { RadarWidget } from '../widgets/environment/RadarWidget';
 import { SideBarsWidget } from '../widgets/environment/SideBarsWidget';
 import { CarAlongsideWidget } from '../widgets/environment/CarAlongsideWidget';
@@ -44,12 +46,20 @@ import { FlagsWidget } from '../widgets/environment/FlagsWidget';
 import { MarshalPanelWidget } from '../widgets/environment/MarshalPanelWidget';
 import { TrafficWarningWidget } from '../widgets/environment/TrafficWarningWidget';
 
-// Analyse des tours
+// Spotter & Crew Chief (6)
+import { SpotterHudWidget } from '../widgets/spotter/SpotterHudWidget';
+import { CrewChiefRadioWidget } from '../widgets/spotter/CrewChiefRadioWidget';
+import { RaceEngineerBriefWidget } from '../widgets/spotter/RaceEngineerBriefWidget';
+import { SpotterProximityArcsWidget } from '../widgets/spotter/SpotterProximityArcsWidget';
+import { IncidentPenaltyWatchWidget } from '../widgets/spotter/IncidentPenaltyWatchWidget';
+import { PitStrategyBoardWidget } from '../widgets/spotter/PitStrategyBoardWidget';
+
+// Analyse des tours (3)
 import { LapHistoryWidget } from '../widgets/analysis/LapHistoryWidget';
 import { LapTrendWidget } from '../widgets/analysis/LapTrendWidget';
 import { ConsistencyWidget } from '../widgets/analysis/ConsistencyWidget';
 
-// Autres
+// Autres (4)
 import { BrowserSourceWidget } from '../widgets/other/BrowserSourceWidget';
 import { TwitchChatWidget } from '../widgets/other/TwitchChatWidget';
 import { StreamCountersWidget } from '../widgets/other/StreamCountersWidget';
@@ -83,6 +93,7 @@ const WIDGET_COMPONENTS: Record<WidgetId, React.FC<WidgetProps>> = {
   damage: DamageWidget,
   'race-card': RaceCardWidget,
   'custom-readout': CustomReadoutWidget,
+  'bottoming-detector': BottomingDetectorWidget,
 
   radar: RadarWidget,
   'side-bars': SideBarsWidget,
@@ -92,6 +103,13 @@ const WIDGET_COMPONENTS: Record<WidgetId, React.FC<WidgetProps>> = {
   flags: FlagsWidget,
   'marshal-panel': MarshalPanelWidget,
   'traffic-warning': TrafficWarningWidget,
+
+  'spotter-hud': SpotterHudWidget,
+  'crew-chief-radio': CrewChiefRadioWidget,
+  'race-engineer-brief': RaceEngineerBriefWidget,
+  'spotter-proximity-arcs': SpotterProximityArcsWidget,
+  'incident-penalty-watch': IncidentPenaltyWatchWidget,
+  'pit-strategy-board': PitStrategyBoardWidget,
 
   'lap-history': LapHistoryWidget,
   'lap-trend': LapTrendWidget,
@@ -110,5 +128,10 @@ interface WidgetRendererProps extends WidgetProps {
 export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widgetId, ...props }) => {
   const Component = WIDGET_COMPONENTS[widgetId];
   if (!Component) return null;
-  return <Component {...props} />;
+
+  return (
+    <WidgetThemeProvider settings={props.config.settings} widgetConfig={props.widgetConfig}>
+      <Component {...props} />
+    </WidgetThemeProvider>
+  );
 };

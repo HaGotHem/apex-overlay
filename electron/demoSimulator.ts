@@ -308,6 +308,28 @@ export class DemoTelemetrySimulator {
     const pitStallDistMeters = Number((Math.max(-5, 110 - ((t * 14) % 120))).toFixed(1));
     const batteryPct = Number((62 + Math.sin(t * 0.28) * 28).toFixed(1));
 
+    // Aerodynamic downforce ride-height compression & bottoming simulation
+    const aeroLoad = Math.pow(speedKmh / 240, 2);
+    const frontRideHeightMm = Number(
+      Math.max(
+        0.4,
+        42 - aeroLoad * 40.2 - Math.max(0, -longG) * 4.5 + Math.sin(t * 7.5) * 1.4
+      ).toFixed(1)
+    );
+    const rearRideHeightMm = Number(
+      Math.max(
+        3.5,
+        58 - aeroLoad * 44.5 + Math.max(0, -longG) * 3.5 + Math.cos(t * 6.8) * 1.6
+      ).toFixed(1)
+    );
+    const frontBottoming = speedKmh >= 235 && frontRideHeightMm <= 2.5;
+    const rearBottoming = speedKmh >= 258 && rearRideHeightMm <= 3.8;
+    const isBottoming = frontBottoming || rearBottoming;
+    const minRhDemo = Math.min(frontRideHeightMm, rearRideHeightMm);
+    const bottomingSeverityPct = isBottoming
+      ? 100
+      : Math.round(Math.max(0, Math.min(95, ((12 - minRhDemo) / 11.5) * 95)));
+
     return {
       timestamp: now,
       source: 'demo',
@@ -440,6 +462,39 @@ export class DemoTelemetrySimulator {
         carLeftRight,
         nearestAheadSec: aheadGaps.length ? Number(Math.min(...aheadGaps).toFixed(2)) : null,
         nearestBehindSec: behindGaps.length ? Number(Math.min(...behindGaps).toFixed(2)) : null,
+        bottoming: {
+          isBottoming,
+          frontBottoming,
+          rearBottoming,
+          source: 'rideHeight',
+          frontRideHeightMm,
+          rearRideHeightMm,
+          splitterRideHeightMm: frontRideHeightMm,
+          cornersMm: {
+            fl: frontRideHeightMm,
+            fr: Number((frontRideHeightMm + 0.4).toFixed(1)),
+            rl: rearRideHeightMm,
+            rr: Number((rearRideHeightMm + 0.5).toFixed(1)),
+          },
+          shockDeflMm: {
+            fl: Number((Math.max(0, 46 - frontRideHeightMm)).toFixed(1)),
+            fr: Number((Math.max(0, 46 - frontRideHeightMm - 0.3)).toFixed(1)),
+            rl: Number((Math.max(0, 62 - rearRideHeightMm)).toFixed(1)),
+            rr: Number((Math.max(0, 62 - rearRideHeightMm - 0.4)).toFixed(1)),
+          },
+          onsetSpeedKmh: 236,
+          frontOnsetSpeedKmh: 236,
+          rearOnsetSpeedKmh: 259,
+          lastBottomingSpeedKmh: isBottoming ? Number(speedKmh.toFixed(1)) : 244,
+          maxSpeedObservedKmh: 274,
+          eventCount: 7,
+          severityPct: bottomingSeverityPct,
+          recentEvents: [
+            { speedKmh: 238, zone: 'front', minHeightMm: 1.4, lap: Math.max(1, playerLap - 2), lapDistPct: 0.24 },
+            { speedKmh: 244, zone: 'front', minHeightMm: 0.9, lap: Math.max(1, playerLap - 1), lapDistPct: 0.72 },
+            { speedKmh: 236, zone: 'front', minHeightMm: 1.9, lap: playerLap, lapDistPct: 0.23 },
+          ],
+        },
       },
       drivers: entries,
       relative,

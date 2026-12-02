@@ -6,6 +6,7 @@ export const CATEGORY_LABELS: Record<WidgetCategory, string> = {
   strategy: 'Stratégie et stands',
   driving: 'Pilotage',
   environment: 'Environnement',
+  'spotter-chief': 'Spotter & Crew Chief',
   analysis: 'Analyse des tours',
   other: 'Autres',
 };
@@ -16,12 +17,13 @@ export const CATEGORY_ORDER: WidgetCategory[] = [
   'strategy',
   'driving',
   'environment',
+  'spotter-chief',
   'analysis',
   'other',
 ];
 
 export const WIDGET_REGISTRY: WidgetMeta[] = [
-  // 1. ESSENTIELS
+  // 1. ESSENTIELS (7)
   {
     id: 'standings',
     name: 'Standings',
@@ -29,7 +31,46 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Classement multiclasse complet avec SOF, iRating, SR, écarts, meilleurs tours et pits.',
     defaultBounds: { x: 24, y: 24, width: 470, height: 360 },
     defaultEnabled: true,
-    defaultSettings: { maxRows: 12, showIRating: true, showLapTimes: true, showTyres: true },
+    defaultSettings: {
+      maxRows: 12,
+      classFilter: 'all',
+      gapMode: 'leader',
+      showClassSeparators: true,
+      showIRating: true,
+      showLicense: true,
+      showLapTimes: true,
+      showCarName: true,
+      showTyres: true,
+      showPitStops: true,
+    },
+    optionSchema: [
+      { key: 'maxRows', label: 'Lignes affichées', type: 'number', min: 4, max: 30, step: 1 },
+      {
+        key: 'classFilter',
+        label: 'Filtre de classe',
+        type: 'select',
+        options: [
+          { value: 'all', label: 'Toutes les classes' },
+          { value: 'player', label: 'Ma classe uniquement' },
+        ],
+      },
+      {
+        key: 'gapMode',
+        label: 'Affichage des écarts',
+        type: 'select',
+        options: [
+          { value: 'leader', label: 'Écart au leader' },
+          { value: 'interval', label: 'Intervalle voiture devant' },
+        ],
+      },
+      { key: 'showClassSeparators', label: 'Séparateurs de classe (multiclasse)', type: 'boolean' },
+      { key: 'showIRating', label: 'Afficher iRating', type: 'boolean' },
+      { key: 'showLicense', label: 'Afficher badge Licence', type: 'boolean' },
+      { key: 'showLapTimes', label: 'Afficher meilleurs tours', type: 'boolean' },
+      { key: 'showCarName', label: 'Afficher modèle voiture', type: 'boolean' },
+      { key: 'showTyres', label: 'Afficher gomme pneu', type: 'boolean' },
+      { key: 'showPitStops', label: 'Afficher arrêts pit', type: 'boolean' },
+    ],
   },
   {
     id: 'relative',
@@ -38,7 +79,24 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Voitures devant et derrière vous en temps réel avec code couleur retardataires / tours d’avance.',
     defaultBounds: { x: 1410, y: 740, width: 480, height: 290 },
     defaultEnabled: true,
-    defaultSettings: { carsAhead: 4, carsBehind: 4, showLicense: true, showIRating: true },
+    defaultSettings: {
+      carsAhead: 4,
+      carsBehind: 4,
+      showLicense: true,
+      showIRating: true,
+      showCarNumber: true,
+      showClassBar: true,
+      highlightLapped: true,
+    },
+    optionSchema: [
+      { key: 'carsAhead', label: 'Voitures devant', type: 'number', min: 1, max: 8, step: 1 },
+      { key: 'carsBehind', label: 'Voitures derrière', type: 'number', min: 1, max: 8, step: 1 },
+      { key: 'showLicense', label: 'Afficher licence', type: 'boolean' },
+      { key: 'showIRating', label: 'Afficher iRating', type: 'boolean' },
+      { key: 'showCarNumber', label: 'Afficher numéro (#)', type: 'boolean' },
+      { key: 'showClassBar', label: 'Barre couleur classe', type: 'boolean' },
+      { key: 'highlightLapped', label: 'Colorer retardataires / tours d’avance', type: 'boolean' },
+    ],
   },
   {
     id: 'fuel-calculator',
@@ -47,7 +105,27 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Calculateur carburant : conso/tour, tours restants, quantité à ravitailler et marge sécurité.',
     defaultBounds: { x: 1520, y: 490, width: 370, height: 225 },
     defaultEnabled: true,
-    defaultSettings: { safetyLaps: 1.0, mode: 'avg5' },
+    defaultSettings: {
+      safetyLaps: 1.0,
+      mode: 'avg5',
+      lowFuelAlertLaps: 2.2,
+      showPitRecommendation: true,
+    },
+    optionSchema: [
+      {
+        key: 'mode',
+        label: 'Calcul consommation',
+        type: 'select',
+        options: [
+          { value: 'avg5', label: 'Moyenne 5 derniers tours' },
+          { value: 'avg', label: 'Moyenne session' },
+          { value: 'last', label: 'Dernier tour' },
+        ],
+      },
+      { key: 'safetyLaps', label: 'Marge sécurité', type: 'number', min: 0, max: 5, step: 0.2, unit: 'T' },
+      { key: 'lowFuelAlertLaps', label: 'Seuil alerte fuel bas', type: 'number', min: 0.5, max: 5, step: 0.2, unit: 'T' },
+      { key: 'showPitRecommendation', label: 'Afficher badge BOX / ADD', type: 'boolean' },
+    ],
   },
   {
     id: 'pedals',
@@ -56,7 +134,28 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Jauges verticales frein, accélérateur, embrayage, angle volant et indicateurs ABS/TC.',
     defaultBounds: { x: 640, y: 840, width: 175, height: 185 },
     defaultEnabled: false,
-    defaultSettings: { showClutch: true, showSteering: true },
+    defaultSettings: {
+      showClutch: true,
+      showSteering: true,
+      showPercentages: true,
+      showAbsTcBadges: true,
+      barStyle: 'solid',
+    },
+    optionSchema: [
+      { key: 'showClutch', label: 'Afficher embrayage', type: 'boolean' },
+      { key: 'showSteering', label: 'Afficher volant', type: 'boolean' },
+      { key: 'showPercentages', label: 'Afficher pourcentages', type: 'boolean' },
+      { key: 'showAbsTcBadges', label: 'Afficher badges ABS / TC', type: 'boolean' },
+      {
+        key: 'barStyle',
+        label: 'Style des jauges',
+        type: 'select',
+        options: [
+          { value: 'solid', label: 'Continu lisse' },
+          { value: 'segmented', label: 'Segmenté LED' },
+        ],
+      },
+    ],
   },
   {
     id: 'inputs-graph',
@@ -65,7 +164,22 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Courbes télémétrie temps réel frein, accélérateur, embrayage et direction avec détection ABS.',
     defaultBounds: { x: 830, y: 860, width: 420, height: 165 },
     defaultEnabled: true,
-    defaultSettings: { showSteering: true, showClutch: false, timeWindowSec: 6 },
+    defaultSettings: {
+      showSteering: true,
+      showClutch: false,
+      showGearSpeed: true,
+      showAbsHighlights: true,
+      lineWidth: 2.2,
+      sampleCount: 180,
+    },
+    optionSchema: [
+      { key: 'showSteering', label: 'Courbe volant', type: 'boolean' },
+      { key: 'showClutch', label: 'Courbe embrayage', type: 'boolean' },
+      { key: 'showGearSpeed', label: 'Afficher rapport & vitesse', type: 'boolean' },
+      { key: 'showAbsHighlights', label: 'Surligner déclenchements ABS', type: 'boolean' },
+      { key: 'lineWidth', label: 'Épaisseur tracé', type: 'number', min: 1, max: 5, step: 0.2, unit: 'px' },
+      { key: 'sampleCount', label: 'Historique points', type: 'number', min: 60, max: 260, step: 20 },
+    ],
   },
   {
     id: 'track-map',
@@ -74,7 +188,26 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Carte complète du circuit en direct avec position des voitures par classe.',
     defaultBounds: { x: 1580, y: 24, width: 310, height: 270 },
     defaultEnabled: true,
-    defaultSettings: { showNumbers: true, showPitLane: true },
+    defaultSettings: {
+      showNumbers: true,
+      showPitLane: true,
+      dotSize: 3.2,
+      highlightClass: 'all',
+    },
+    optionSchema: [
+      { key: 'showNumbers', label: 'Numéros sur les points', type: 'boolean' },
+      { key: 'showPitLane', label: 'Afficher pit lane', type: 'boolean' },
+      { key: 'dotSize', label: 'Taille des points', type: 'number', min: 1.8, max: 5, step: 0.2 },
+      {
+        key: 'highlightClass',
+        label: 'Visibilité pilotes',
+        type: 'select',
+        options: [
+          { value: 'all', label: 'Toutes les classes' },
+          { value: 'player', label: 'Ma classe uniquement' },
+        ],
+      },
+    ],
   },
   {
     id: 'wind',
@@ -83,10 +216,19 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Boussole de direction et vitesse du vent relative à la voiture ou au circuit.',
     defaultBounds: { x: 1580, y: 310, width: 165, height: 165 },
     defaultEnabled: false,
-    defaultSettings: { relativeToCar: true },
+    defaultSettings: {
+      relativeToCar: true,
+      showCardinal: true,
+      showDegrees: false,
+    },
+    optionSchema: [
+      { key: 'relativeToCar', label: 'Orientation relative à la voiture', type: 'boolean' },
+      { key: 'showCardinal', label: 'Afficher cap cardinal (N/E/S/O)', type: 'boolean' },
+      { key: 'showDegrees', label: 'Afficher angle en degrés', type: 'boolean' },
+    ],
   },
 
-  // 2. CHRONOS
+  // 2. CHRONOS (4)
   {
     id: 'timing-tower',
     name: 'Timing tower',
@@ -94,7 +236,26 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Tour de chronométrage verticale ultra-compacte style diffusion TV / F1.',
     defaultBounds: { x: 24, y: 400, width: 250, height: 420 },
     defaultEnabled: false,
-    defaultSettings: { maxRows: 14, gapMode: 'interval' },
+    defaultSettings: {
+      maxRows: 14,
+      gapMode: 'interval',
+      showCarNumber: true,
+      showTyreCompound: false,
+    },
+    optionSchema: [
+      { key: 'maxRows', label: 'Nombre de pilotes', type: 'number', min: 5, max: 24, step: 1 },
+      {
+        key: 'gapMode',
+        label: 'Mode écart',
+        type: 'select',
+        options: [
+          { value: 'interval', label: 'Intervalle' },
+          { value: 'leader', label: 'Écart au leader' },
+        ],
+      },
+      { key: 'showCarNumber', label: 'Afficher numéro (#)', type: 'boolean' },
+      { key: 'showTyreCompound', label: 'Afficher gomme pneu', type: 'boolean' },
+    ],
   },
   {
     id: 'standings-ticker',
@@ -103,7 +264,24 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Bandeau horizontal défilant en haut ou bas d’écran affichant tout le classement.',
     defaultBounds: { x: 160, y: 12, width: 1600, height: 48 },
     defaultEnabled: false,
-    defaultSettings: { speed: 1 },
+    defaultSettings: {
+      speed: 38,
+      classFilter: 'all',
+      showGaps: true,
+    },
+    optionSchema: [
+      { key: 'speed', label: 'Durée cycle défilement', type: 'number', min: 12, max: 80, step: 2, unit: 's' },
+      {
+        key: 'classFilter',
+        label: 'Classes affichées',
+        type: 'select',
+        options: [
+          { value: 'all', label: 'Toutes les classes' },
+          { value: 'player', label: 'Ma classe uniquement' },
+        ],
+      },
+      { key: 'showGaps', label: 'Afficher écarts', type: 'boolean' },
+    ],
   },
   {
     id: 'battle',
@@ -112,7 +290,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Duel en direct avec la voiture devant et derrière : écart, tendance au tour et chrono.',
     defaultBounds: { x: 740, y: 24, width: 440, height: 125 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      showLastLap: true,
+      showBestLap: false,
+      closeGapAlertSec: 1.0,
+    },
+    optionSchema: [
+      { key: 'showLastLap', label: 'Afficher dernier tour', type: 'boolean' },
+      { key: 'showBestLap', label: 'Afficher meilleur tour', type: 'boolean' },
+      { key: 'closeGapAlertSec', label: 'Seuil alerte duel serré', type: 'number', min: 0.3, max: 3.0, step: 0.1, unit: 's' },
+    ],
   },
   {
     id: 'session-clock',
@@ -121,10 +308,21 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Horloge de session : temps restant, tours restants, état du drapeau et heure piste.',
     defaultBounds: { x: 1320, y: 24, width: 240, height: 96 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      showProgressBar: true,
+      showLaps: true,
+      showTimeOfDay: false,
+      showFlagBadge: true,
+    },
+    optionSchema: [
+      { key: 'showProgressBar', label: 'Afficher barre progression', type: 'boolean' },
+      { key: 'showLaps', label: 'Afficher compteur de tours', type: 'boolean' },
+      { key: 'showTimeOfDay', label: 'Afficher heure en piste', type: 'boolean' },
+      { key: 'showFlagBadge', label: 'Afficher badge drapeau', type: 'boolean' },
+    ],
   },
 
-  // 3. STRATÉGIE ET STANDS
+  // 3. STRATÉGIE ET STANDS (5)
   {
     id: 'pit-lights',
     name: 'Pit lights',
@@ -132,7 +330,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Indicateur visuel limiteur de stands, vitesse limite et alerte survitesse pit lane.',
     defaultBounds: { x: 760, y: 180, width: 400, height: 105 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      flashOnOverspeed: true,
+      showSpeedComparison: true,
+      ledCount: 5,
+    },
+    optionSchema: [
+      { key: 'flashOnOverspeed', label: 'Clignoter en survitesse', type: 'boolean' },
+      { key: 'showSpeedComparison', label: 'Afficher vitesse / limite', type: 'boolean' },
+      { key: 'ledCount', label: 'Nombre de LEDs', type: 'number', min: 3, max: 10, step: 1 },
+    ],
   },
   {
     id: 'pit-window',
@@ -141,7 +348,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Fenêtre optimale d’arrêt aux stands et estimation des arrêts restants.',
     defaultBounds: { x: 1520, y: 310, width: 370, height: 155 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      showFuelEstimate: true,
+      showTyresPlan: true,
+      showTimeline: true,
+    },
+    optionSchema: [
+      { key: 'showTimeline', label: 'Frise chronologique de course', type: 'boolean' },
+      { key: 'showFuelEstimate', label: 'Afficher carburant prévu', type: 'boolean' },
+      { key: 'showTyresPlan', label: 'Afficher pneus cochés', type: 'boolean' },
+    ],
   },
   {
     id: 'pit-stall-assist',
@@ -150,7 +366,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Aide visuelle d’approche du box avec compte à rebours en mètres jusqu’à l’arrêt parfait.',
     defaultBounds: { x: 760, y: 310, width: 400, height: 130 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      maxRangeMeters: 100,
+      stopZoneMeters: 1.2,
+      showProgressBar: true,
+    },
+    optionSchema: [
+      { key: 'maxRangeMeters', label: 'Portée d’approche', type: 'number', min: 30, max: 150, step: 10, unit: 'm' },
+      { key: 'stopZoneMeters', label: 'Tolérance zone STOP', type: 'number', min: 0.5, max: 3.0, step: 0.1, unit: 'm' },
+      { key: 'showProgressBar', label: 'Afficher barre d’approche', type: 'boolean' },
+    ],
   },
   {
     id: 'tyres',
@@ -159,7 +384,26 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Températures Intérieur/Milieu/Extérieur, usure restante et pressions des 4 pneus.',
     defaultBounds: { x: 24, y: 740, width: 340, height: 240 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      showPressures: true,
+      showWear: true,
+      showAvgTemp: true,
+      tempMode: 'imo',
+    },
+    optionSchema: [
+      {
+        key: 'tempMode',
+        label: 'Affichage température',
+        type: 'select',
+        options: [
+          { value: 'imo', label: '3 zones (Int / Mil / Ext)' },
+          { value: 'avg', label: 'Température moyenne seule' },
+        ],
+      },
+      { key: 'showPressures', label: 'Afficher pressions', type: 'boolean' },
+      { key: 'showWear', label: 'Afficher pourcentage usure', type: 'boolean' },
+      { key: 'showAvgTemp', label: 'Afficher moyenne °C/°F', type: 'boolean' },
+    ],
   },
   {
     id: 'track-conditions',
@@ -168,10 +412,21 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Température piste/air, humidité, grip/gomme, ciel et niveau de pluie.',
     defaultBounds: { x: 510, y: 24, width: 290, height: 145 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      showHumidity: true,
+      showTrackUsage: true,
+      showSkies: true,
+      showPrecipitation: true,
+    },
+    optionSchema: [
+      { key: 'showPrecipitation', label: 'Afficher pluie / humidité', type: 'boolean' },
+      { key: 'showTrackUsage', label: 'Afficher gomme en piste', type: 'boolean' },
+      { key: 'showSkies', label: 'Afficher couverture nuageuse', type: 'boolean' },
+      { key: 'showHumidity', label: 'Afficher humidité (%)', type: 'boolean' },
+    ],
   },
 
-  // 4. PILOTAGE
+  // 4. PILOTAGE (8)
   {
     id: 'speed-gear-rpm',
     name: 'Speed · Gear · RPM',
@@ -179,7 +434,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Afficheur compact vitesse, rapport engagé et barre shift-lights RPM.',
     defaultBounds: { x: 845, y: 710, width: 230, height: 135 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      ledCount: 15,
+      showRpmNumber: true,
+      flashAtShift: true,
+    },
+    optionSchema: [
+      { key: 'ledCount', label: 'Nombre de LEDs RPM', type: 'number', min: 8, max: 20, step: 1 },
+      { key: 'showRpmNumber', label: 'Afficher régime RPM', type: 'boolean' },
+      { key: 'flashAtShift', label: 'Clignoter au point de shift', type: 'boolean' },
+    ],
   },
   {
     id: 'race-dashboard',
@@ -188,7 +452,18 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Tableau de bord GT/Proto complet : LEDs RPM, rapport, vitesse, delta, BB, TC, ABS, fuel.',
     defaultBounds: { x: 710, y: 660, width: 500, height: 185 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      showElectronics: true,
+      showMiniPedals: true,
+      showBestLap: true,
+      ledCount: 18,
+    },
+    optionSchema: [
+      { key: 'ledCount', label: 'LEDs Shift Light', type: 'number', min: 10, max: 22, step: 1 },
+      { key: 'showElectronics', label: 'Afficher BB / TC / ABS', type: 'boolean' },
+      { key: 'showMiniPedals', label: 'Afficher mini barres pédales', type: 'boolean' },
+      { key: 'showBestLap', label: 'Afficher meilleur tour', type: 'boolean' },
+    ],
   },
   {
     id: 'delta',
@@ -197,7 +472,25 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Barre de delta temps réel par rapport à votre meilleur tour ou tour optimal.',
     defaultBounds: { x: 785, y: 120, width: 350, height: 84 },
     defaultEnabled: false,
-    defaultSettings: { reference: 'best' },
+    defaultSettings: {
+      reference: 'best',
+      maxRangeSec: 2.0,
+      showEstLap: true,
+    },
+    optionSchema: [
+      {
+        key: 'reference',
+        label: 'Référence Delta',
+        type: 'select',
+        options: [
+          { value: 'best', label: 'Meilleur tour personnel' },
+          { value: 'optimal', label: 'Tour optimal (secteurs)' },
+          { value: 'session', label: 'Meilleur tour session' },
+        ],
+      },
+      { key: 'maxRangeSec', label: 'Échelle barre (± sec)', type: 'number', min: 0.5, max: 5.0, step: 0.5, unit: 's' },
+      { key: 'showEstLap', label: 'Afficher temps estimé', type: 'boolean' },
+    ],
   },
   {
     id: 'friction-circle',
@@ -206,7 +499,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Cercle de friction G-Force latéral et longitudinal avec trace de charge pneu.',
     defaultBounds: { x: 400, y: 780, width: 210, height: 210 },
     defaultEnabled: false,
-    defaultSettings: { maxG: 3.0 },
+    defaultSettings: {
+      maxG: 3.0,
+      trailLength: 35,
+      showNumericG: true,
+    },
+    optionSchema: [
+      { key: 'maxG', label: 'Échelle max (G)', type: 'number', min: 1.5, max: 5.0, step: 0.5, unit: 'G' },
+      { key: 'trailLength', label: 'Longueur traînée', type: 'number', min: 0, max: 60, step: 5 },
+      { key: 'showNumericG', label: 'Afficher valeurs LAT/LON', type: 'boolean' },
+    ],
   },
   {
     id: 'boost-battery',
@@ -215,7 +517,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Niveau batterie hybride ERS / MGU-K, mode déploiement, DRS et Push-to-Pass.',
     defaultBounds: { x: 1265, y: 860, width: 230, height: 150 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      showLapDeploy: true,
+      showDrsBadge: true,
+      showP2pBadge: true,
+    },
+    optionSchema: [
+      { key: 'showLapDeploy', label: 'Jauge déploiement tour', type: 'boolean' },
+      { key: 'showDrsBadge', label: 'Indicateur DRS', type: 'boolean' },
+      { key: 'showP2pBadge', label: 'Compteur Push-to-Pass', type: 'boolean' },
+    ],
   },
   {
     id: 'damage',
@@ -224,7 +535,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Schéma d’état de la voiture (avant, arrière, côtés, aéro, moteur) et temps de réparation.',
     defaultBounds: { x: 1265, y: 620, width: 220, height: 225 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      showRepairTimers: true,
+      showCarDiagram: true,
+      alertOnlyWhenDamaged: false,
+    },
+    optionSchema: [
+      { key: 'showCarDiagram', label: 'Afficher schéma voiture', type: 'boolean' },
+      { key: 'showRepairTimers', label: 'Temps réparation Oblig/Opt', type: 'boolean' },
+      { key: 'alertOnlyWhenDamaged', label: 'Masquer si voiture intacte', type: 'boolean' },
+    ],
   },
   {
     id: 'race-card',
@@ -233,7 +553,18 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Carte synthèse : position, tour, incidents (x/17), SOF et gain iRating estimé.',
     defaultBounds: { x: 510, y: 185, width: 280, height: 130 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      showSOF: true,
+      showIncidents: true,
+      showIRatingEst: true,
+      showLapCount: true,
+    },
+    optionSchema: [
+      { key: 'showSOF', label: 'Afficher SOF badge', type: 'boolean' },
+      { key: 'showLapCount', label: 'Afficher tuile Tour', type: 'boolean' },
+      { key: 'showIncidents', label: 'Afficher tuile Incidents', type: 'boolean' },
+      { key: 'showIRatingEst', label: 'Afficher gain iRating', type: 'boolean' },
+    ],
   },
   {
     id: 'custom-readout',
@@ -244,10 +575,45 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     defaultEnabled: false,
     defaultSettings: {
       channels: 'brakeBias,tcLevel,absLevel,oilTemp,waterTemp,fuelPress',
+      columns: 2,
     },
+    optionSchema: [
+      {
+        key: 'channels',
+        label: 'Canaux (virgules)',
+        type: 'text',
+        placeholder: 'brakeBias,tcLevel,absLevel,oilTemp',
+        hint: 'Dispo : brakeBias, tcLevel, absLevel, oilTemp, waterTemp, fuelPress, engineMap, rpm, voltage',
+      },
+      { key: 'columns', label: 'Colonnes', type: 'number', min: 1, max: 3, step: 1 },
+    ],
+  },
+  {
+    id: 'bottoming-detector',
+    name: 'Bottoming / Talonnage',
+    category: 'driving',
+    description: 'Détecte si la voiture talonne (ride height / suspension) et indique à partir de quelle vitesse cela se produit.',
+    defaultBounds: { x: 430, y: 290, width: 360, height: 260 },
+    defaultEnabled: false,
+    defaultSettings: {
+      thresholdMm: 2.5,
+      minAeroSpeedKmh: 140,
+      showCarProfile: true,
+      showAxleBreakdown: true,
+      showEventHistory: true,
+      alertFlash: true,
+    },
+    optionSchema: [
+      { key: 'thresholdMm', label: 'Seuil hauteur talonnage', type: 'number', min: 0.5, max: 8.0, step: 0.5, unit: 'mm' },
+      { key: 'minAeroSpeedKmh', label: 'Vitesse min détection aéro', type: 'number', min: 80, max: 220, step: 10, unit: 'km/h' },
+      { key: 'showCarProfile', label: 'Profil voiture dynamique', type: 'boolean' },
+      { key: 'showAxleBreakdown', label: 'Détail seuil Avant / Arrière', type: 'boolean' },
+      { key: 'showEventHistory', label: 'Historique derniers talonnages', type: 'boolean' },
+      { key: 'alertFlash', label: 'Flash alerte actif', type: 'boolean' },
+    ],
   },
 
-  // 5. ENVIRONNEMENT
+  // 5. ENVIRONNEMENT (8)
   {
     id: 'radar',
     name: 'Radar',
@@ -255,7 +621,20 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Radar 360° temps réel des voitures proches avec distances et alertes collision.',
     defaultBounds: { x: 850, y: 420, width: 220, height: 220 },
     defaultEnabled: true,
-    defaultSettings: { rangeMeters: 20 },
+    defaultSettings: {
+      rangeMeters: 20,
+      showSideArcs: true,
+      showDistanceLabels: false,
+      showGridRings: true,
+      autoHideWhenClear: false,
+    },
+    optionSchema: [
+      { key: 'rangeMeters', label: 'Portée radar', type: 'number', min: 10, max: 40, step: 1, unit: 'm' },
+      { key: 'showSideArcs', label: 'Arcs rouges danger latéral', type: 'boolean' },
+      { key: 'showDistanceLabels', label: 'Afficher distances (m)', type: 'boolean' },
+      { key: 'showGridRings', label: 'Cercles et axes de portée', type: 'boolean' },
+      { key: 'autoHideWhenClear', label: 'Masquer si piste libre', type: 'boolean' },
+    ],
   },
   {
     id: 'side-bars',
@@ -264,7 +643,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Barres lumineuses latérales gauche/droite dès qu’une voiture est à votre hauteur.',
     defaultBounds: { x: 560, y: 260, width: 800, height: 420 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      barWidth: 16,
+      glowIntensity: 1.0,
+      hideWhenClear: false,
+    },
+    optionSchema: [
+      { key: 'barWidth', label: 'Largeur des barres', type: 'number', min: 6, max: 28, step: 2, unit: 'px' },
+      { key: 'glowIntensity', label: 'Intensité lueur', type: 'number', min: 0, max: 2, step: 0.2 },
+      { key: 'hideWhenClear', label: 'Masquer quand libre', type: 'boolean' },
+    ],
   },
   {
     id: 'car-alongside',
@@ -273,7 +661,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Alerte visuelle spotter grand format : CAR LEFT, CAR RIGHT ou 3-WIDE.',
     defaultBounds: { x: 790, y: 215, width: 340, height: 78 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      showArrows: true,
+      hideWhenClear: false,
+      pulseOn3Wide: true,
+    },
+    optionSchema: [
+      { key: 'showArrows', label: 'Flèches directionnelles', type: 'boolean' },
+      { key: 'hideWhenClear', label: 'Masquer quand CLEAR', type: 'boolean' },
+      { key: 'pulseOn3Wide', label: 'Clignoter en 3-WIDE', type: 'boolean' },
+    ],
   },
   {
     id: 'zoom-map',
@@ -282,7 +679,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Mini-carte locale zoomée et orientée autour de votre voiture pour anticiper les virages.',
     defaultBounds: { x: 1320, y: 140, width: 240, height: 240 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      zoomRange: 34,
+      showOtherClasses: true,
+      showProgressPct: true,
+    },
+    optionSchema: [
+      { key: 'zoomRange', label: 'Champ de zoom', type: 'number', min: 20, max: 60, step: 2 },
+      { key: 'showOtherClasses', label: 'Afficher autres classes', type: 'boolean' },
+      { key: 'showProgressPct', label: 'Badge progression (%)', type: 'boolean' },
+    ],
   },
   {
     id: 'lap-strip',
@@ -291,7 +697,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Bandeau linéaire de progression du tour affichant tous les pilotes et l’entrée des stands.',
     defaultBounds: { x: 460, y: 74, width: 1000, height: 42 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      showSectors: true,
+      showPlayerGlow: true,
+      showProgressText: true,
+    },
+    optionSchema: [
+      { key: 'showSectors', label: 'Repères secteurs S1 / S2', type: 'boolean' },
+      { key: 'showPlayerGlow', label: 'Halo sur votre voiture', type: 'boolean' },
+      { key: 'showProgressText', label: 'Texte START / S1 / S2 / FINISH', type: 'boolean' },
+    ],
   },
   {
     id: 'flags',
@@ -300,7 +715,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Indicateur drapeaux de course actifs (vert, jaune, bleu, noir, damier, caution).',
     defaultBounds: { x: 1120, y: 24, width: 185, height: 96 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      flashActive: true,
+      hideOnGreen: false,
+      showSubtitle: true,
+    },
+    optionSchema: [
+      { key: 'flashActive', label: 'Clignoter sur jaune / bleu / rouge', type: 'boolean' },
+      { key: 'hideOnGreen', label: 'Masquer sous drapeau vert', type: 'boolean' },
+      { key: 'showSubtitle', label: 'Afficher sous-titre explicatif', type: 'boolean' },
+    ],
   },
   {
     id: 'marshal-panel',
@@ -309,7 +733,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Panneau matriciel LED commissaire de piste FIA animé selon le drapeau actif.',
     defaultBounds: { x: 1120, y: 135, width: 185, height: 120 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      showMatrixDots: true,
+      showFooterLabel: true,
+      brightness: 1.0,
+    },
+    optionSchema: [
+      { key: 'showMatrixDots', label: 'Trame matricielle LED', type: 'boolean' },
+      { key: 'showFooterLabel', label: 'Label FIA MARSHAL LED', type: 'boolean' },
+      { key: 'brightness', label: 'Luminosité LED', type: 'number', min: 0.4, max: 1.2, step: 0.1 },
+    ],
   },
   {
     id: 'traffic-warning',
@@ -318,10 +751,157 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Alerte multiclasse lorsqu’un prototype ou une classe plus rapide revient sur vous.',
     defaultBounds: { x: 760, y: 310, width: 400, height: 72 },
     defaultEnabled: false,
-    defaultSettings: { thresholdSec: 3.5 },
+    defaultSettings: {
+      thresholdSec: 3.5,
+      hideWhenClear: false,
+      showCarNumber: true,
+    },
+    optionSchema: [
+      { key: 'thresholdSec', label: 'Seuil approche', type: 'number', min: 1.0, max: 8.0, step: 0.5, unit: 's' },
+      { key: 'showCarNumber', label: 'Afficher # et nom pilote', type: 'boolean' },
+      { key: 'hideWhenClear', label: 'Masquer si aucun trafic', type: 'boolean' },
+    ],
   },
 
-  // 6. ANALYSE DES TOURS
+  // 6. SPOTTER & CREW CHIEF (6 NEW WIDGETS)
+  {
+    id: 'spotter-hud',
+    name: 'Spotter 360° HUD',
+    category: 'spotter-chief',
+    description: 'Radar visuel spotter 360° (angles morts AVG/AVD/ARG/ARD, gauche/droite, 3-wide) avec alerte vocale.',
+    defaultBounds: { x: 810, y: 320, width: 300, height: 250 },
+    defaultEnabled: false,
+    defaultSettings: {
+      voiceEnabled: false,
+      language: 'inherit',
+      showDistances: true,
+      hideWhenClear: false,
+    },
+    optionSchema: [
+      { key: 'voiceEnabled', label: 'Voix Spotter (TTS local)', type: 'boolean' },
+      {
+        key: 'language',
+        label: 'Langue des annonces',
+        type: 'select',
+        options: [
+          { value: 'inherit', label: 'Suivre le réglage global' },
+          { value: 'fr', label: 'Français' },
+          { value: 'en', label: 'English' },
+        ],
+      },
+      { key: 'showDistances', label: 'Afficher distances avant/arrière', type: 'boolean' },
+      { key: 'hideWhenClear', label: 'Masquer quand piste libre', type: 'boolean' },
+    ],
+  },
+  {
+    id: 'crew-chief-radio',
+    name: 'Crew Chief Radio',
+    category: 'spotter-chief',
+    description: 'Boîte radio ingénieur de course en direct : carburant, drapeaux, duels, pneus et voix locale FR/EN.',
+    defaultBounds: { x: 24, y: 400, width: 380, height: 245 },
+    defaultEnabled: false,
+    defaultSettings: {
+      engineerName: 'Marc · Race Engineer',
+      voiceEnabled: false,
+      language: 'inherit',
+      maxMessages: 4,
+      showTimestamps: true,
+    },
+    optionSchema: [
+      { key: 'engineerName', label: 'Nom de l’ingénieur', type: 'text', placeholder: 'Marc · Race Engineer' },
+      { key: 'voiceEnabled', label: 'Synthèse vocale radio (TTS)', type: 'boolean' },
+      {
+        key: 'language',
+        label: 'Langue radio',
+        type: 'select',
+        options: [
+          { value: 'inherit', label: 'Suivre le réglage global' },
+          { value: 'fr', label: 'Français' },
+          { value: 'en', label: 'English' },
+        ],
+      },
+      { key: 'maxMessages', label: 'Messages affichés', type: 'number', min: 2, max: 8, step: 1 },
+      { key: 'showTimestamps', label: 'Afficher horodatage', type: 'boolean' },
+    ],
+  },
+  {
+    id: 'race-engineer-brief',
+    name: 'Race Engineer Brief',
+    category: 'spotter-chief',
+    description: 'Consignes tactiques en direct : PUSH / LIFT & COAST / DEFEND, estimation de rattrapage et cible fuel.',
+    defaultBounds: { x: 1520, y: 120, width: 370, height: 175 },
+    defaultEnabled: false,
+    defaultSettings: {
+      showRecommendation: true,
+      showCatchEstimate: true,
+      showFuelTarget: true,
+    },
+    optionSchema: [
+      { key: 'showRecommendation', label: 'Bandeau consigne tactique', type: 'boolean' },
+      { key: 'showCatchEstimate', label: 'Estimation tours pour rattraper', type: 'boolean' },
+      { key: 'showFuelTarget', label: 'Cible consommation / tour', type: 'boolean' },
+    ],
+  },
+  {
+    id: 'spotter-proximity-arcs',
+    name: 'Spotter Arcs',
+    category: 'spotter-chief',
+    description: 'Arcs de proximité épurés à placer au centre de l’écran ou autour du volant sans encombrer le champ.',
+    defaultBounds: { x: 850, y: 420, width: 220, height: 220 },
+    defaultEnabled: false,
+    defaultSettings: {
+      rangeMeters: 12,
+      arcThickness: 8,
+      hideWhenClear: false,
+      showDistanceText: true,
+    },
+    optionSchema: [
+      { key: 'rangeMeters', label: 'Rayon détection', type: 'number', min: 6, max: 25, step: 1, unit: 'm' },
+      { key: 'arcThickness', label: 'Épaisseur des arcs', type: 'number', min: 4, max: 16, step: 1, unit: 'px' },
+      { key: 'showDistanceText', label: 'Afficher distance centrale', type: 'boolean' },
+      { key: 'hideWhenClear', label: 'Masquer si libre', type: 'boolean' },
+    ],
+  },
+  {
+    id: 'incident-penalty-watch',
+    name: 'Incidents & Pénalités',
+    category: 'spotter-chief',
+    description: 'Surveillance Crew Chief des incidents (x/17), tendance Safety Rating, drapeaux noirs et réparations.',
+    defaultBounds: { x: 510, y: 520, width: 310, height: 145 },
+    defaultEnabled: false,
+    defaultSettings: {
+      warnThreshold: 12,
+      showSrHint: true,
+      showRepairStatus: true,
+    },
+    optionSchema: [
+      { key: 'warnThreshold', label: 'Seuil alerte incidents', type: 'number', min: 4, max: 20, step: 1, unit: 'x' },
+      { key: 'showSrHint', label: 'Tendance Safety Rating', type: 'boolean' },
+      { key: 'showRepairStatus', label: 'Statut pénalités / réparations', type: 'boolean' },
+    ],
+  },
+  {
+    id: 'pit-strategy-board',
+    name: 'Pit Strategy Board',
+    category: 'spotter-chief',
+    description: 'Prédiction de position en sortie des stands, checklist pneus/fuel et durée totale estimée de l’arrêt.',
+    defaultBounds: { x: 1120, y: 270, width: 380, height: 220 },
+    defaultEnabled: false,
+    defaultSettings: {
+      pitLaneLossSec: 24,
+      showExitPrediction: true,
+      showTyreChecklist: true,
+      showDurationBreakdown: true,
+    },
+    optionSchema: [
+      { key: 'pitLaneLossSec', label: 'Temps transit pit lane', type: 'number', min: 10, max: 45, step: 1, unit: 's' },
+      { key: 'showExitPrediction', label: 'Prédire position de sortie', type: 'boolean' },
+      { key: 'showTyreChecklist', label: 'Checklist 4 pneus', type: 'boolean' },
+      { key: 'showDurationBreakdown', label: 'Détail durées (fuel/pneus/lane)', type: 'boolean' },
+    ],
+  },
+
+  // 7. ANALYSE DES TOURS (3)
   {
     id: 'lap-history',
     name: 'Lap history',
@@ -329,7 +909,18 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Tableau des derniers tours effectués : chrono, secteurs, delta et carburant consommé.',
     defaultBounds: { x: 24, y: 400, width: 390, height: 280 },
     defaultEnabled: false,
-    defaultSettings: { maxLaps: 8 },
+    defaultSettings: {
+      maxLaps: 8,
+      showSectors: true,
+      showFuelUsed: true,
+      showDelta: true,
+    },
+    optionSchema: [
+      { key: 'maxLaps', label: 'Nombre de tours affichés', type: 'number', min: 3, max: 20, step: 1 },
+      { key: 'showDelta', label: 'Afficher delta au best', type: 'boolean' },
+      { key: 'showSectors', label: 'Afficher secteurs', type: 'boolean' },
+      { key: 'showFuelUsed', label: 'Afficher conso carburant', type: 'boolean' },
+    ],
   },
   {
     id: 'lap-trend',
@@ -338,7 +929,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Courbe d’évolution des temps au tour sur le relais pour suivre la dégradation pneus.',
     defaultBounds: { x: 430, y: 520, width: 360, height: 190 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      maxLaps: 12,
+      showAvgLine: true,
+      showLapLabels: true,
+    },
+    optionSchema: [
+      { key: 'maxLaps', label: 'Fenêtre (tours)', type: 'number', min: 4, max: 20, step: 1 },
+      { key: 'showAvgLine', label: 'Ligne moyenne pointillée', type: 'boolean' },
+      { key: 'showLapLabels', label: 'Étiquettes numéros de tour', type: 'boolean' },
+    ],
   },
   {
     id: 'consistency',
@@ -347,10 +947,17 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Score de régularité (%), écart-type, meilleur tour, moyenne et écart moyen au best.',
     defaultBounds: { x: 24, y: 695, width: 320, height: 155 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      showStdDev: true,
+      showBestAvg: true,
+    },
+    optionSchema: [
+      { key: 'showStdDev', label: 'Afficher écart-type (σ)', type: 'boolean' },
+      { key: 'showBestAvg', label: 'Afficher Best & Moyenne', type: 'boolean' },
+    ],
   },
 
-  // 7. AUTRES
+  // 8. AUTRES (4)
   {
     id: 'browser-source',
     name: 'Browser source',
@@ -358,7 +965,12 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Intégrez n’importe quelle page Web / alerte stream ou copiez les URLs OBS de vos overlays.',
     defaultBounds: { x: 1460, y: 24, width: 420, height: 240 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      showBorder: true,
+    },
+    optionSchema: [
+      { key: 'showBorder', label: 'Afficher cadre d’overlay', type: 'boolean' },
+    ],
   },
   {
     id: 'twitch-chat',
@@ -367,7 +979,25 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Chat Twitch en direct (lecture anonyme IRC WebSocket — juste votre nom de chaîne, aucun login).',
     defaultBounds: { x: 24, y: 400, width: 340, height: 320 },
     defaultEnabled: false,
-    defaultSettings: { maxMessages: 25 },
+    defaultSettings: {
+      maxMessages: 25,
+      showTimestamps: true,
+      fontSize: 'sm',
+    },
+    optionSchema: [
+      { key: 'maxMessages', label: 'Historique messages', type: 'number', min: 10, max: 60, step: 5 },
+      { key: 'showTimestamps', label: 'Afficher heures', type: 'boolean' },
+      {
+        key: 'fontSize',
+        label: 'Taille texte chat',
+        type: 'select',
+        options: [
+          { value: 'sm', label: 'Compact (11px)' },
+          { value: 'md', label: 'Normal (12px)' },
+          { value: 'lg', label: 'Grand (14px)' },
+        ],
+      },
+    ],
   },
   {
     id: 'stream-counters',
@@ -376,7 +1006,18 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Compteurs stream personnalisables : victoires, podiums, incidents et delta iRating.',
     defaultBounds: { x: 1460, y: 280, width: 340, height: 115 },
     defaultEnabled: false,
-    defaultSettings: {},
+    defaultSettings: {
+      showWins: true,
+      showPodiums: true,
+      showIncidents: true,
+      showIRating: true,
+    },
+    optionSchema: [
+      { key: 'showWins', label: 'Compteur Victoires', type: 'boolean' },
+      { key: 'showPodiums', label: 'Compteur Podiums', type: 'boolean' },
+      { key: 'showIncidents', label: 'Compteur Incidents', type: 'boolean' },
+      { key: 'showIRating', label: 'Delta iRating du jour', type: 'boolean' },
+    ],
   },
   {
     id: 'garage-cover',
@@ -385,7 +1026,16 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     description: 'Masque automatiquement votre écran de setup dès que vous entrez dans le garage iRacing.',
     defaultBounds: { x: 260, y: 120, width: 1400, height: 840 },
     defaultEnabled: false,
-    defaultSettings: { autoShowInGarage: true, forcePreview: false },
+    defaultSettings: {
+      autoShowInGarage: true,
+      forcePreview: false,
+      showSessionInfo: true,
+    },
+    optionSchema: [
+      { key: 'autoShowInGarage', label: 'Activer auto dans le garage', type: 'boolean' },
+      { key: 'forcePreview', label: 'Forcer l’affichage (aperçu)', type: 'boolean' },
+      { key: 'showSessionInfo', label: 'Afficher circuit & voiture', type: 'boolean' },
+    ],
   },
 ];
 
@@ -397,20 +1047,30 @@ export const WIDGET_MAP: Record<WidgetId, WidgetMeta> = WIDGET_REGISTRY.reduce(
   {} as Record<WidgetId, WidgetMeta>
 );
 
+export function createDefaultWidgetConfig(id: WidgetId) {
+  const meta = WIDGET_MAP[id];
+  return {
+    enabled: Boolean(meta.defaultEnabled),
+    x: meta.defaultBounds.x,
+    y: meta.defaultBounds.y,
+    width: meta.defaultBounds.width,
+    height: meta.defaultBounds.height,
+    opacity: 0.92,
+    scale: 1,
+    accentOverride: '',
+    headerMode: 'inherit' as const,
+    borderRadiusOverride: -1,
+    compact: false,
+    fontScale: 1,
+    showWhenOffTrack: true,
+    settings: { ...(meta.defaultSettings ?? {}) },
+  };
+}
+
 export function createDefaultConfig(): AppConfig {
   const widgets = {} as AppConfig['widgets'];
   for (const meta of WIDGET_REGISTRY) {
-    widgets[meta.id] = {
-      enabled: Boolean(meta.defaultEnabled),
-      x: meta.defaultBounds.x,
-      y: meta.defaultBounds.y,
-      width: meta.defaultBounds.width,
-      height: meta.defaultBounds.height,
-      opacity: 0.92,
-      scale: 1,
-      showWhenOffTrack: true,
-      settings: { ...(meta.defaultSettings ?? {}) },
-    };
+    widgets[meta.id] = createDefaultWidgetConfig(meta.id);
   }
 
   return {
@@ -419,7 +1079,15 @@ export function createDefaultConfig(): AppConfig {
       locked: false,
       overlaysVisible: true,
       units: 'metric',
+      themeId: 'motorsport-dark',
       accentColor: '#00d4ff',
+      fontSize: 'md',
+      borderRadius: 12,
+      showHeaders: true,
+      blurEnabled: true,
+      spotterVoiceEnabled: false,
+      voiceLanguage: 'fr',
+      voiceVolume: 0.85,
       fuelSafetyLaps: 1.0,
       serverPort: 19850,
       twitchChannel: '',
