@@ -181,3 +181,16 @@ Accessible depuis le sélecteur en haut de l'application (**Overlays** / **Tél�
 Chaque widget est accessible en local à l'adresse :
 `http://127.0.0.1:19850/#/overlay/<id>?obs=1`
 Cliquez sur **URL OBS** dans le panneau de contrôle pour copier directement le lien du widget sélectionné.
+
+## Releases automatiques (GitHub Actions)
+
+Le workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) compile automatiquement l'application sur `windows-latest` (`ApexOverlay-Setup-<version>-x64.exe` et `ApexOverlay-Portable-<version>-x64.exe` + `SHA256SUMS.txt`) :
+
+- **Sur chaque push / PR vers `main`** : vérification TypeScript, build complet et génération des `.exe` téléchargeables dans les artefacts de l'onglet **Actions**.
+- **Créer et publier une GitHub Release** :
+  - Option A — via un tag Git :
+    ```bash
+    git tag v1.0.0
+    git push origin v1.0.0
+    ```
+  - Option B — manuellement depuis GitHub dans l'onglet **Actions → Build & Release (Windows) → Run workflow**.

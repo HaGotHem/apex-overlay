@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "capture:widgets": "npm run build:web && node scripts/capture-widgets.cjs",
     "start": "npm run build && node scripts/launch-electron.cjs",
-    "package": "npm run build && electron-builder --win"
+    "package": "npm run build && electron-builder --win --publish never"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -47,6 +47,7 @@
     "files": [
       "dist/**/*",
       "dist-electron/**/*",
+      "!dist-electron/captureWidgets.cjs",
       "bridge/**/*"
     ],
     "extraResources": [
@@ -56,7 +57,32 @@
       }
     ],
     "win": {
-      "target": "nsis"
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ApexOverlay",
+      "artifactName": "${productName}-Setup-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-Portable-${version}-${arch}.${ext}"
     }
   }
 }

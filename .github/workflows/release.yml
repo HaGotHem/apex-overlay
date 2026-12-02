@@ -1,0 +1,149 @@
+name: Build & Release (Windows)
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Tag de release (ex: v1.0.1). Vide = v<version de package.json>'
+        required: false
+        type: string
+        default: ''
+      publish_release:
+        description: 'Publier une GitHub Release avec les binaires .exe'
+        required: true
+        type: boolean
+        default: true
+      prerelease:
+        description: 'Marquer la release comme pre-release'
+        required: false
+        type: boolean
+        default: false
+      draft:
+        description: 'Créer la release en brouillon (draft)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build-windows:
+    name: Build Windows Installer & Portable
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Resolve version & release metadata
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          INPUT_PUBLISH_RELEASE: ${{ inputs.publish_release }}
+        run: |
+          $pkg = Get-Content -Raw -Path "package.json" | ConvertFrom-Json
+          $pkgVersion = [string]$pkg.version
+          $tag = ""
+          $shouldRelease = "false"
+          $version = $pkgVersion
+
+          if ($env:EVENT_NAME -eq "push" -and $env:REF_TYPE -eq "tag" -and $env:REF_NAME -like "v*") {
+            $tag = $env:REF_NAME
+            $shouldRelease = "true"
+            $version = $tag -replace '^v', ''
+          } elseif ($env:EVENT_NAME -eq "workflow_dispatch" -and $env:INPUT_PUBLISH_RELEASE -eq "true") {
+            $rawTag = if ($env:INPUT_RELEASE_TAG) { $env:INPUT_RELEASE_TAG.Trim() } else { "" }
+            $tag = if ($rawTag) { $rawTag } else { "v$pkgVersion" }
+            $shouldRelease = "true"
+            $version = $tag -replace '^v', ''
+          }
+
+          if ($version -and ($version -match '^\d+\.\d+\.\d+([\-+][0-9A-Za-z.\-]+)?$') -and ($version -ne $pkgVersion)) {
+            Write-Host "Aligning package.json version ($pkgVersion -> $version)"
+            npm version $version --no-git-tag-version --allow-same-version
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to update package.json version to $version"
+            }
+          }
+
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "should_release=$shouldRelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Resolved -> version=$version | tag=$tag | should_release=$shouldRelease"
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Build renderer & Electron bundles
+        run: npm run build
+
+      - name: Package Windows NSIS & Portable executables
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --win --x64 --publish never
+
+      - name: Generate SHA256 checksums
+        run: |
+          $exes = Get-ChildItem -Path "release" -Filter "*.exe" | Sort-Object Name
+          if (-not $exes) {
+            throw "No .exe installer artifacts found in release/"
+          }
+          $lines = foreach ($f in $exes) {
+            $h = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($f.Name)"
+          }
+          $lines | Out-File -FilePath "release\SHA256SUMS.txt" -Encoding utf8
+          Get-Content "release\SHA256SUMS.txt"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ApexOverlay-Windows-${{ steps.meta.outputs.version }}
+          path: |
+            release/*.exe
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.should_release == 'true'
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ApexOverlay ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          draft: ${{ inputs.draft == true }}
+          prerelease: ${{ inputs.prerelease == true }}
+          files: |
+            release/*.exe
+            release/SHA256SUMS.txt
