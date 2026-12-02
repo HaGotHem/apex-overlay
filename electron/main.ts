@@ -111,7 +111,7 @@ function createOrUpdateOverlayWindow(id: WidgetId, cfg: AppConfig): void {
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     win.setIgnoreMouseEvents(cfg.settings.locked, { forward: true });
 
-    const port = cfg.settings.serverPort;
+    const port = telemetryServer?.getPort() ?? cfg.settings.serverPort;
     win.loadURL(getRendererUrl(`/overlay/${id}?port=${port}`));
 
     let boundsTimer: NodeJS.Timeout | null = null;
@@ -240,7 +240,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('telemetry:status', () => ({
     connected: bridgeManager.getConnected(),
-    port: configStore.get().settings.serverPort,
+    port: telemetryServer?.getPort() ?? configStore.get().settings.serverPort,
   }));
 
   ipcMain.handle('util:copyText', (_e, text: string) => {
@@ -286,54 +286,76 @@ function registerShortcuts(): void {
   }
 }
 
-app.whenReady().then(() => {
-  configStore = new ConfigStore();
-  sessionStore = new SessionStore();
-  liveRecorder = new LiveLapRecorder(sessionStore);
-  demoSim = new DemoTelemetrySimulator();
-  telemetryServer = new TelemetryServer(
-    configStore.get().settings.serverPort,
-    () => configStore.get()
-  );
-  telemetryServer.start();
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
 
-  bridgeManager = new IRacingBridgeManager(
-    (liveState) => {
-      lastLiveTimestamp = Date.now();
-      liveRecorder.ingest(liveState);
-      if (configStore.get().settings.mode === 'auto') {
-        telemetryServer.broadcastTelemetry(liveState);
-      }
-    },
-    (connected) => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('telemetry:status', connected);
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    } else {
+      createControlPanelWindow();
+      if (configStore) {
+        syncAllOverlayWindows(configStore.get());
       }
     }
-  );
-  bridgeManager.start();
+  });
 
-  // 30 Hz telemetry loop for Demo mode (or fallback status when Auto has no live iRacing)
-  tickInterval = setInterval(() => {
-    const mode = configStore.get().settings.mode;
-    if (mode === 'demo') {
-      const frame = demoSim.tick();
-      telemetryServer.broadcastTelemetry(frame);
-    } else if (Date.now() - lastLiveTimestamp > 2000) {
-      // In auto mode with iRacing not running, keep sending a demo preview frame flagged as disconnected
-      // so overlays remain inspectable with a clear "En attente d'iRacing" indicator
-      const fallback = demoSim.tick();
-      fallback.source = 'disconnected';
-      fallback.connected = false;
-      telemetryServer.broadcastTelemetry(fallback);
+  app.whenReady().then(async () => {
+    configStore = new ConfigStore();
+    sessionStore = new SessionStore();
+    liveRecorder = new LiveLapRecorder(sessionStore);
+    demoSim = new DemoTelemetrySimulator();
+    telemetryServer = new TelemetryServer(
+      configStore.get().settings.serverPort,
+      () => configStore.get()
+    );
+    const boundPort = await telemetryServer.start();
+    if (boundPort !== configStore.get().settings.serverPort) {
+      configStore.updateSettings({ serverPort: boundPort });
     }
-  }, 33);
 
-  registerIpcHandlers();
-  registerShortcuts();
-  createControlPanelWindow();
-  syncAllOverlayWindows(configStore.get());
-});
+    bridgeManager = new IRacingBridgeManager(
+      (liveState) => {
+        lastLiveTimestamp = Date.now();
+        liveRecorder.ingest(liveState);
+        if (configStore.get().settings.mode === 'auto') {
+          telemetryServer.broadcastTelemetry(liveState);
+        }
+      },
+      (connected) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('telemetry:status', connected);
+        }
+      }
+    );
+    bridgeManager.start();
+
+    // 30 Hz telemetry loop for Demo mode (or fallback status when Auto has no live iRacing)
+    tickInterval = setInterval(() => {
+      const mode = configStore.get().settings.mode;
+      if (mode === 'demo') {
+        const frame = demoSim.tick();
+        telemetryServer.broadcastTelemetry(frame);
+      } else if (Date.now() - lastLiveTimestamp > 2000) {
+        // In auto mode with iRacing not running, keep sending a demo preview frame flagged as disconnected
+        // so overlays remain inspectable with a clear "En attente d'iRacing" indicator
+        const fallback = demoSim.tick();
+        fallback.source = 'disconnected';
+        fallback.connected = false;
+        telemetryServer.broadcastTelemetry(fallback);
+      }
+    }, 33);
+
+    registerIpcHandlers();
+    registerShortcuts();
+    createControlPanelWindow();
+    syncAllOverlayWindows(configStore.get());
+  });
+}
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
