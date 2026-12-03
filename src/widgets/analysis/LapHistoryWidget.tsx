@@ -12,17 +12,20 @@ export const LapHistoryWidget: React.FC<WidgetProps> = ({ telemetry, config, wid
 
   const laps = [...telemetry.lapHistory].reverse().slice(0, maxLaps);
 
+  const autoHeight = Boolean(widgetConfig.autoFitHeight);
+
   return (
     <OverlayCard
       title="Lap History"
       noPadding
+      autoHeight={autoHeight}
       badge={
         <span className="text-[10px] font-mono text-emerald-300 tabular-nums">
           Best {formatLapTime(telemetry.player.lapBestTime)}
         </span>
       }
     >
-      <div className="h-full flex flex-col tabular-nums">
+      <div className={`${autoHeight ? '' : 'h-full'} flex flex-col tabular-nums`}>
         <div className="grid grid-cols-[34px_82px_62px_1fr_54px] gap-1 px-2.5 py-1 text-[9px] uppercase text-slate-400 border-b border-white/5 bg-white/[0.02]">
           <span>Tour</span>
           <span>Chrono</span>
@@ -31,7 +34,7 @@ export const LapHistoryWidget: React.FC<WidgetProps> = ({ telemetry, config, wid
           {showFuelUsed ? <span className="text-right">Fuel</span> : <span />}
         </div>
 
-        <div className="flex-1 overflow-y-auto divide-y divide-white/[0.04]">
+        <div className={`${autoHeight ? '' : 'flex-1 overflow-y-auto'} divide-y divide-white/[0.04]`}>
           {laps.length === 0 ? (
             <div className="h-full flex items-center justify-center text-xs text-slate-500">
               En attente de tours complétés...

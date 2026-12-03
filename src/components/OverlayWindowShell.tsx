@@ -1,9 +1,10 @@
-import React from 'react';
-import { Move } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
+import { Lock, Move } from 'lucide-react';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { useTelemetry } from '../hooks/useTelemetry';
 import { WIDGET_MAP } from '../registry/widgets';
 import type { WidgetId } from '../types/overlay';
+import { evaluateWidgetVisibility } from '../utils/visibilityEngine';
 import { WidgetRenderer } from './WidgetRenderer';
 
 interface OverlayWindowShellProps {
@@ -17,61 +18,83 @@ export const OverlayWindowShell: React.FC<OverlayWindowShellProps> = ({
   port,
   isObsMode,
 }) => {
-  const { telemetry, inputHistory, remoteConfig } = useTelemetry(port);
-  const { config } = useAppConfig(remoteConfig);
+  const { telemetry, inputHistory, remoteConfig } = useTelemetry({ port, widgetId });
+  const { config, updateSettings } = useAppConfig(remoteConfig);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const lastReportedHeightRef = useRef<number>(0);
+  const fitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const meta = WIDGET_MAP[widgetId];
   const widgetConfig = config.widgets[widgetId];
   const unlocked = !config.settings.locked && !isObsMode;
 
+  useEffect(() => {
+    if (!widgetConfig?.autoFitHeight || isObsMode || !window.apexAPI) return;
+    const el = contentRef.current;
+    if (!el) return;
+
+    const sendHeight = (rawH: number) => {
+      const nextH = Math.ceil(rawH);
+      if (nextH < 40 || Math.abs(nextH - lastReportedHeightRef.current) <= 3) return;
+      if (fitTimerRef.current) clearTimeout(fitTimerRef.current);
+      fitTimerRef.current = setTimeout(() => {
+        lastReportedHeightRef.current = nextH;
+        window.apexAPI?.fitOverlayHeight(widgetId, nextH).catch(() => {});
+      }, 120);
+    };
+
+    const obs = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        sendHeight(entry.contentRect.height);
+      }
+    });
+    obs.observe(el);
+
+    return () => {
+      obs.disconnect();
+      if (fitTimerRef.current) clearTimeout(fitTimerRef.current);
+    };
+  }, [widgetId, widgetConfig?.autoFitHeight, isObsMode]);
+
   if (!meta || !widgetConfig) {
     return null;
   }
 
-  // Hide widget when off-track if configured (globally or per-widget) and locked
-  if (
-    !unlocked &&
-    telemetry &&
-    telemetry.connected &&
-    (config.settings.hideWhenNotDriving || widgetConfig.showWhenOffTrack === false) &&
-    !telemetry.session.isOnTrack
-  ) {
+  const vis = evaluateWidgetVisibility(widgetId, widgetConfig, config.settings, telemetry, {
+    unlocked,
+    isObsMode,
+  });
+
+  const fadeMs = config.settings.lowPerformanceMode
+    ? 0
+    : widgetConfig.visibility?.fadeDurationMs ?? 200;
+
+  if (!vis.visible && !unlocked && fadeMs === 0) {
     return null;
   }
 
-  // When locked, hide Garage Cover automatically unless inside garage or force preview
-  if (
-    widgetId === 'garage-cover' &&
-    !unlocked &&
-    telemetry &&
-    !telemetry.session.isInGarage &&
-    widgetConfig.settings.forcePreview !== true
-  ) {
-    return null;
-  }
+  const scale = Math.max(0.5, Math.min(2, widgetConfig.scale ?? 1));
+  const useAutoHeight = Boolean(widgetConfig.autoFitHeight && !isObsMode);
 
   return (
     <div
-      className={`w-full h-full flex flex-col bg-transparent p-1 box-border ${
-        unlocked ? 'ring-1 ring-cyan-400/60 ring-inset rounded-xl' : ''
+      className={`relative w-full h-full bg-transparent box-border overflow-hidden ${
+        unlocked ? 'electron-drag cursor-move' : ''
       }`}
+      style={{
+        opacity: vis.visible || unlocked ? 1 : 0,
+        pointerEvents: vis.visible || unlocked ? 'auto' : 'none',
+        transition: fadeMs > 0 ? `opacity ${fadeMs}ms ease` : undefined,
+      }}
     >
-      {unlocked && (
-        <div className="electron-drag flex items-center justify-between px-2 py-0.5 mb-1 rounded-md bg-cyan-500/85 text-slate-950 text-[10px] font-bold uppercase tracking-wider cursor-move shrink-0 shadow">
-          <span className="flex items-center gap-1">
-            <Move className="w-3 h-3" /> {meta.name}
-          </span>
-          <span className="font-mono text-[9px] opacity-80">Ctrl+Shift+L verrouiller</span>
-        </div>
-      )}
-
+      {/* Scaled content container at exact logical dimensions */}
       <div
-        className={`flex-1 min-h-0 ${unlocked ? 'electron-drag' : ''}`}
+        ref={contentRef}
         style={{
-          transform: widgetConfig.scale !== 1 ? `scale(${widgetConfig.scale})` : undefined,
+          width: isObsMode ? '100%' : `${widgetConfig.width}px`,
+          height: isObsMode ? '100%' : useAutoHeight ? 'auto' : `${widgetConfig.height}px`,
+          transform: !isObsMode && scale !== 1 ? `scale(${scale})` : undefined,
           transformOrigin: 'top left',
-          width: widgetConfig.scale !== 1 ? `${100 / widgetConfig.scale}%` : '100%',
-          height: widgetConfig.scale !== 1 ? `${100 / widgetConfig.scale}%` : '100%',
         }}
       >
         {telemetry ? (
@@ -83,11 +106,50 @@ export const OverlayWindowShell: React.FC<OverlayWindowShellProps> = ({
             widgetConfig={widgetConfig}
           />
         ) : (
-          <div className="w-full h-full rounded-xl bg-slate-950/80 border border-white/10 flex items-center justify-center text-xs text-slate-400 font-mono">
+          <div className="w-full h-full rounded-md bg-[#0a0b0e]/85 border border-white/10 flex items-center justify-center text-[11px] text-slate-400 font-mono">
             Connexion télémétrie...
           </div>
         )}
       </div>
+
+      {/* Non-destructive unlocked editing overlay */}
+      {unlocked && (
+        <>
+          <div
+            className="pointer-events-none absolute inset-0 rounded-md"
+            style={{
+              outline: '1.5px dashed rgba(245, 158, 11, 0.85)',
+              outlineOffset: '-2px',
+            }}
+          />
+          {/* Corner resize visual grips (Electron native edges remain draggable) */}
+          <span className="pointer-events-none absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 border-amber-400 rounded-tl-sm" />
+          <span className="pointer-events-none absolute top-0 right-0 w-2.5 h-2.5 border-t-2 border-r-2 border-amber-400 rounded-tr-sm" />
+          <span className="pointer-events-none absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 border-amber-400 rounded-bl-sm" />
+          <span className="pointer-events-none absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 border-amber-400 rounded-br-sm" />
+
+          <div className="electron-drag pointer-events-auto absolute top-1 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-[#0c0d11]/92 border border-amber-400/55 text-amber-300 text-[9.5px] font-bold tracking-wider uppercase flex items-center gap-1.5 shadow-md whitespace-nowrap">
+            <Move className="w-2.5 h-2.5" />
+            <span>{meta.name}</span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                updateSettings({ locked: true });
+              }}
+              className="electron-no-drag ml-0.5 p-0.5 rounded hover:bg-amber-400/20 text-amber-200"
+              title="Verrouiller les overlays"
+            >
+              <Lock className="w-2.5 h-2.5" />
+            </button>
+          </div>
+          <div className="pointer-events-none absolute bottom-1 right-1.5 px-1.5 py-0.5 rounded bg-[#0c0d11]/90 border border-white/15 text-[9px] font-mono text-slate-200 tabular-nums shadow">
+            X:{Math.round(widgetConfig.x)} Y:{Math.round(widgetConfig.y)} ·{' '}
+            {Math.round(widgetConfig.width)}×{Math.round(widgetConfig.height)} ·{' '}
+            {Math.round(scale * 100)}%
+          </div>
+        </>
+      )}
     </div>
   );
 };

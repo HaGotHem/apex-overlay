@@ -1,11 +1,13 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
 import { app } from 'electron';
-import type { AppConfig } from '../src/types/overlay';
+import type { AppConfig, PitCommandPayload } from '../src/types/overlay';
 import type { TelemetryState } from '../src/types/telemetry';
+import type { EndurancePlan } from '../src/types/endurance';
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -18,22 +20,63 @@ const MIME_TYPES: Record<string, string> = {
   '.woff2': 'font/woff2',
 };
 
+export interface RemoteClientAction {
+  type: 'pit' | 'auto_fuel' | 'dash_module' | 'profile';
+  payload?: unknown;
+}
+
+export function getLocalLanAddresses(): string[] {
+  const ifaces = os.networkInterfaces();
+  const ips: string[] = [];
+  for (const entries of Object.values(ifaces)) {
+    if (!entries) continue;
+    for (const info of entries) {
+      if (info.family === 'IPv4' && !info.internal) {
+        ips.push(info.address);
+      }
+    }
+  }
+  return ips.length > 0 ? ips : ['127.0.0.1'];
+}
+
 export class TelemetryServer {
   private server: http.Server | null = null;
   private wss: WebSocketServer | null = null;
   private port: number;
   private getConfig: () => AppConfig;
+  private getEndurance?: () => EndurancePlan | null;
+  private onRemoteAction?: (action: RemoteClientAction) => void;
   private distDir?: string;
   private lastTelemetry: TelemetryState | null = null;
 
-  constructor(port: number, getConfig: () => AppConfig, distDir?: string) {
+  constructor(
+    port: number,
+    getConfig: () => AppConfig,
+    optsOrDistDir?:
+      | string
+      | {
+          distDir?: string;
+          getEndurance?: () => EndurancePlan | null;
+          onRemoteAction?: (action: RemoteClientAction) => void;
+        }
+  ) {
     this.port = port;
     this.getConfig = getConfig;
-    this.distDir = distDir;
+    if (typeof optsOrDistDir === 'string') {
+      this.distDir = optsOrDistDir;
+    } else {
+      this.distDir = optsOrDistDir?.distDir;
+      this.getEndurance = optsOrDistDir?.getEndurance;
+      this.onRemoteAction = optsOrDistDir?.onRemoteAction;
+    }
   }
 
   public getPort(): number {
     return this.port;
+  }
+
+  public getClientCount(): number {
+    return this.wss?.clients.size ?? 0;
   }
 
   private handleHttpRequest(
@@ -46,7 +89,14 @@ export class TelemetryServer {
 
     if (reqUrl.pathname === '/api/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, clients: this.wss?.clients.size ?? 0, port: this.port }));
+      res.end(
+        JSON.stringify({
+          ok: true,
+          clients: this.wss?.clients.size ?? 0,
+          port: this.port,
+          lanIps: getLocalLanAddresses(),
+        })
+      );
       return;
     }
 
@@ -56,11 +106,35 @@ export class TelemetryServer {
       return;
     }
 
-    // Serve built static assets for OBS Browser Source
-    const safePath = reqUrl.pathname === '/' ? '/index.html' : reqUrl.pathname;
-    const fullPath = path.join(distDir, safePath);
+    if (reqUrl.pathname === '/api/endurance') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(this.getEndurance?.() ?? null));
+      return;
+    }
 
-    if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+    // Friendly short-URL redirects for Companion DDU, Composite OBS & Endurance Live
+    if (reqUrl.pathname === '/ddu') {
+      res.writeHead(302, { Location: `/#/ddu?port=${this.port}` });
+      res.end();
+      return;
+    }
+    if (reqUrl.pathname === '/composite') {
+      res.writeHead(302, { Location: `/#/composite?port=${this.port}&obs=1` });
+      res.end();
+      return;
+    }
+    if (reqUrl.pathname === '/endurance') {
+      res.writeHead(302, { Location: `/#/endurance-live?port=${this.port}` });
+      res.end();
+      return;
+    }
+
+    // Serve built static assets for OBS Browser Source & LAN Companion
+    const safePath = reqUrl.pathname === '/' ? '/index.html' : reqUrl.pathname;
+    const normalized = path.normalize(safePath).replace(/^(\.\.[/\\])+/, '');
+    const fullPath = path.join(distDir, normalized);
+
+    if (fullPath.startsWith(distDir) && fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
       const ext = path.extname(fullPath).toLowerCase();
       res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream' });
       fs.createReadStream(fullPath).pipe(res);
@@ -80,7 +154,7 @@ export class TelemetryServer {
     res.end();
   }
 
-  private tryListen(candidatePort: number, distDir: string): Promise<http.Server | null> {
+  private tryListen(candidatePort: number, distDir: string, bindHost: string): Promise<http.Server | null> {
     return new Promise((resolve, reject) => {
       const srv = http.createServer((req, res) => this.handleHttpRequest(req, res, distDir));
 
@@ -91,7 +165,7 @@ export class TelemetryServer {
         } catch {
           // ignore
         }
-        if (err.code === 'EADDRINUSE') {
+        if (err.code === 'EADDRINUSE' || err.code === 'EACCES') {
           resolve(null);
         } else {
           reject(err);
@@ -105,24 +179,29 @@ export class TelemetryServer {
 
       srv.once('error', onError);
       srv.once('listening', onListening);
-      srv.listen(candidatePort, '127.0.0.1');
+      srv.listen(candidatePort, bindHost);
     });
   }
 
   public async start(): Promise<number> {
     const distDir = this.distDir ?? path.join(app.getAppPath(), 'dist');
     const basePort = this.port > 0 ? this.port : 19850;
+    const bindHost = this.getConfig().settings.lanCompanionEnabled !== false ? '0.0.0.0' : '127.0.0.1';
     const candidates: number[] = [];
     for (let i = 0; i <= 20; i += 1) {
       candidates.push(basePort + i);
     }
-    candidates.push(0); // OS-assigned ephemeral fallback in last resort
+    candidates.push(0);
 
     let boundServer: http.Server | null = null;
     for (const candidate of candidates) {
-      boundServer = await this.tryListen(candidate, distDir);
+      boundServer = await this.tryListen(candidate, distDir, bindHost);
       if (boundServer) break;
       console.warn(`[TelemetryServer] Port ${candidate} in use, trying fallback...`);
+    }
+
+    if (!boundServer && bindHost === '0.0.0.0') {
+      boundServer = await this.tryListen(basePort, distDir, '127.0.0.1');
     }
 
     if (!boundServer) {
@@ -139,7 +218,6 @@ export class TelemetryServer {
       console.error('[TelemetryServer] Error:', err);
     });
 
-    // Attach WebSocketServer ONLY after HTTP server is bound, and always guard its error events
     this.wss = new WebSocketServer({ server: this.server, path: '/ws' });
     this.wss.on('error', (err) => {
       console.error('[TelemetryServer WS] Error:', err);
@@ -150,12 +228,31 @@ export class TelemetryServer {
         if (this.lastTelemetry) {
           ws.send(JSON.stringify({ type: 'telemetry', data: this.lastTelemetry }));
         }
+        const endurance = this.getEndurance?.();
+        if (endurance) {
+          ws.send(JSON.stringify({ type: 'endurance', data: endurance }));
+        }
       } catch {
         // ignore
       }
+
+      ws.on('message', (raw) => {
+        try {
+          const msg = JSON.parse(raw.toString()) as {
+            type?: string;
+            action?: RemoteClientAction['type'];
+            payload?: PitCommandPayload | Record<string, unknown>;
+          };
+          if (msg.type === 'action' && msg.action && this.onRemoteAction) {
+            this.onRemoteAction({ type: msg.action, payload: msg.payload });
+          }
+        } catch {
+          // ignore malformed client messages
+        }
+      });
     });
 
-    console.log(`[TelemetryServer] Listening on http://127.0.0.1:${this.port}`);
+    console.log(`[TelemetryServer] Listening on http://${bindHost}:${this.port}`);
     return this.port;
   }
 
@@ -173,6 +270,16 @@ export class TelemetryServer {
   public broadcastConfig(config: AppConfig): void {
     if (!this.wss || this.wss.clients.size === 0) return;
     const payload = JSON.stringify({ type: 'config', data: config });
+    for (const client of this.wss.clients) {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(payload);
+      }
+    }
+  }
+
+  public broadcastEndurance(plan: EndurancePlan): void {
+    if (!this.wss || this.wss.clients.size === 0) return;
+    const payload = JSON.stringify({ type: 'endurance', data: plan });
     for (const client of this.wss.clients) {
       if (client.readyState === WebSocket.OPEN) {
         client.send(payload);

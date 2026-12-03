@@ -1,3 +1,5 @@
+import type { LicenseCategory, LicenseClass } from './dashboard';
+
 export type TelemetrySource = 'iracing' | 'demo' | 'disconnected';
 
 export type SessionType = 'Practice' | 'Qualify' | 'Race' | 'Warmup' | 'Lone Qualify' | 'Offline Testing';
@@ -104,6 +106,11 @@ export interface TelemetryState {
     trackConfig: string;
     trackLengthKm: number;
     trackId: number;
+    subSessionId?: number;
+    seriesId?: number;
+    category?: LicenseCategory;
+    isOfficial?: boolean;
+    sessionBestLapTime?: number;
     sessionType: SessionType;
     sessionState: string;
     sessionTime: number; // elapsed seconds
@@ -137,6 +144,8 @@ export interface TelemetryState {
 
   player: {
     carIdx: number;
+    userId?: number;
+    userName?: string;
     carName: string;
     carNumber: string;
     className: string;
@@ -158,6 +167,8 @@ export interface TelemetryState {
     iRating: number;
     iRatingGain: number;
     licenseLevel: string;
+    licenseClass?: LicenseClass;
+    safetyRating?: number;
     licenseColor: string;
 
     // Speed / Engine / Inputs

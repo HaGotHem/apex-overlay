@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { app } from 'electron';
+import type { PitCommandPayload } from '../src/types/overlay';
 import type { TelemetryState } from '../src/types/telemetry';
 
 export class IRacingBridgeManager {
@@ -107,6 +108,18 @@ export class IRacingBridgeManager {
 
   public getLastTelemetry(): TelemetryState | null {
     return this.lastTelemetry;
+  }
+
+  public sendPitCommand(payload: PitCommandPayload): boolean {
+    if (!this.proc || !this.proc.stdin || this.proc.stdin.destroyed) {
+      return false;
+    }
+    try {
+      this.proc.stdin.write(JSON.stringify({ cmd: 'pit', ...payload }) + '\n');
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   public stop(): void {

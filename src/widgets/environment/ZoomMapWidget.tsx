@@ -1,7 +1,12 @@
 import React from 'react';
 import { OverlayCard } from '../../components/OverlayCard';
 import { useWidgetTheme } from '../../context/ThemeContext';
-import { buildSvgPath, getTrackGeometry, sampleTrackPoint } from '../../utils/trackPaths';
+import {
+  buildSvgPath,
+  getTrackGeometry,
+  ingestTrackRecorderSample,
+  sampleTrackPoint,
+} from '../../utils/trackPaths';
 import type { WidgetProps } from '../types';
 
 export const ZoomMapWidget: React.FC<WidgetProps> = ({ telemetry, widgetConfig }) => {
@@ -11,7 +16,8 @@ export const ZoomMapWidget: React.FC<WidgetProps> = ({ telemetry, widgetConfig }
   const showOtherClasses = s.showOtherClasses !== false;
   const showProgressPct = s.showProgressPct !== false;
 
-  const geom = getTrackGeometry(telemetry.session.trackName);
+  ingestTrackRecorderSample(telemetry);
+  const geom = getTrackGeometry(telemetry.session.trackName, telemetry.session.trackId);
   const trackPath = buildSvgPath(geom.points, true);
   const playerPt = sampleTrackPoint(geom.points, telemetry.player.lapDistPct);
   const playerClassId = telemetry.drivers.find((d) => d.isPlayer)?.classId;

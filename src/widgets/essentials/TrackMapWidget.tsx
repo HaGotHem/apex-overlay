@@ -1,13 +1,19 @@
 import React from 'react';
 import { OverlayCard } from '../../components/OverlayCard';
 import { useWidgetTheme } from '../../context/ThemeContext';
-import { buildSvgPath, getTrackGeometry, sampleTrackPoint } from '../../utils/trackPaths';
+import {
+  buildSvgPath,
+  getTrackGeometry,
+  ingestTrackRecorderSample,
+  sampleTrackPoint,
+} from '../../utils/trackPaths';
 import type { WidgetProps } from '../types';
 
 export const TrackMapWidget: React.FC<WidgetProps> = ({ telemetry, widgetConfig }) => {
   const theme = useWidgetTheme();
   const s = widgetConfig.settings;
-  const geom = getTrackGeometry(telemetry.session.trackName);
+  const recProgress = ingestTrackRecorderSample(telemetry);
+  const geom = getTrackGeometry(telemetry.session.trackName, telemetry.session.trackId);
   const trackPath = buildSvgPath(geom.points, true);
   const pitPath = geom.pitPoints ? buildSvgPath(geom.pitPoints, false) : '';
   const startPt = sampleTrackPoint(geom.points, 0);
@@ -29,9 +35,21 @@ export const TrackMapWidget: React.FC<WidgetProps> = ({ telemetry, widgetConfig 
     <OverlayCard
       title={telemetry.session.trackName}
       badge={
-        <span className="text-[10px] font-mono text-slate-400">
-          {telemetry.session.trackLengthKm.toFixed(2)} km
-        </span>
+        <div className="flex items-center gap-1.5">
+          {recProgress !== null && (
+            <span className="px-1 py-[1px] rounded bg-amber-500/20 text-amber-300 text-[8.5px] font-mono font-bold">
+              REC {recProgress}%
+            </span>
+          )}
+          {geom.source === 'recorded' && (
+            <span className="px-1 py-[1px] rounded bg-emerald-500/20 text-emerald-300 text-[8.5px] font-mono font-bold">
+              GPS
+            </span>
+          )}
+          <span className="text-[10px] font-mono text-slate-400">
+            {telemetry.session.trackLengthKm.toFixed(2)} km
+          </span>
+        </div>
       }
     >
       <div className="w-full h-full flex items-center justify-center">

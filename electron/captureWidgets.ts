@@ -17,7 +17,9 @@ function sleep(ms: number): Promise<void> {
 function getCaptureSize(id: WidgetId, defaultW: number, defaultH: number): { width: number; height: number } {
   switch (id) {
     case 'standings':
-      return { width: 510, height: 430 };
+      return { width: 510, height: 480 };
+    case 'race-dashboard':
+      return { width: 680, height: 320 };
     case 'standings-ticker':
       return { width: 760, height: 64 };
     case 'lap-strip':
@@ -253,10 +255,10 @@ async function runCapture(): Promise<void> {
   }
 
   // Restore default theme for Control Panel shot
-  config.settings.themeId = 'lumina-broadcast';
-  config.settings.accentColor = '#facc15';
-  config.settings.borderRadius = 8;
-  config.settings.monoNumbers = false;
+  config.settings.themeId = 'oled-pro';
+  config.settings.accentColor = '#ef4444';
+  config.settings.borderRadius = 6;
+  config.settings.monoNumbers = true;
   config.settings.surfaceStyle = 'theme';
   config.settings.classBarStyle = 'theme';
   config.settings.badgeStyle = 'theme';
@@ -266,10 +268,10 @@ async function runCapture(): Promise<void> {
   config.settings.playerHighlightColor = '';
   server.broadcastConfig(config);
 
-  // 3. Capture Control Panel
+  // 3. Capture Control Panel (Overlays view)
   currentContext = 'control';
   await loadAndCapture(
-    `http://127.0.0.1:${CAPTURE_PORT}/?panel=1&port=${CAPTURE_PORT}`,
+    `http://127.0.0.1:${CAPTURE_PORT}/?panel=1&view=overlays&port=${CAPTURE_PORT}`,
     1280,
     800,
     700,
@@ -277,7 +279,17 @@ async function runCapture(): Promise<void> {
   );
   console.log('[Capture] Control Panel (1280x800)');
 
-  // 4. Capture 3D Telemetry & Setup Engineering Studio
+  // 4. Capture Career Dashboard
+  await loadAndCapture(
+    `http://127.0.0.1:${CAPTURE_PORT}/?panel=1&view=dashboard&port=${CAPTURE_PORT}`,
+    1400,
+    900,
+    750,
+    path.join(projectRoot, 'docs', 'dashboard.png')
+  );
+  console.log('[Capture] Dashboard (1400x900)');
+
+  // 5. Capture 3D Telemetry & Setup Engineering Studio
   await loadAndCapture(
     `http://127.0.0.1:${CAPTURE_PORT}/?panel=1&view=telemetry&port=${CAPTURE_PORT}`,
     1400,

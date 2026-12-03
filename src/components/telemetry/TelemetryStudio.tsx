@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { RecordedSession, RecordedSessionMeta } from '../../types/telemetrySession';
 import { createDemoTelemetrySession } from '../../telemetry/demoSessionGenerator';
+import { parseIbtFile } from '../../telemetry/ibtParser';
 import { analyzeLapForSetup, type BalanceBucket } from '../../telemetry/setupAnalyzer';
 import { formatLapTime } from '../../utils/format';
 import { Telemetry3DViewport } from './Telemetry3DViewport';
@@ -51,7 +52,12 @@ export const TelemetryStudio: React.FC = () => {
   const [selectedLapNum, setSelectedLapNum] = useState<number>(
     demoSession.laps[demoSession.laps.length - 1]?.lapNumber ?? 1
   );
-  const [compareBest, setCompareBest] = useState<boolean>(true);
+  const [compareMode, setCompareMode] = useState<'best' | 'custom' | 'none'>('best');
+  const [compareSessionId, setCompareSessionId] = useState<string>(demoSession.id);
+  const [compareSession, setCompareSession] = useState<RecordedSession | null>(null);
+  const [compareLapNum, setCompareLapNum] = useState<number>(1);
+  const [importNotice, setImportNotice] = useState<string>('');
+  const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
   const [thresholdMm, setThresholdMm] = useState<number>(2.5);
   const [cursorIndex, setCursorIndex] = useState<number>(72); // Eau Rouge / Kemmel start for informative initial view
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -115,10 +121,42 @@ export const TelemetryStudio: React.FC = () => {
     return valid.reduce((best, cur) => (cur.lapTimeSec < best.lapTimeSec ? cur : best), valid[0]);
   }, [activeSession]);
 
-  const refLap =
-    compareBest && bestLap && activeLap && bestLap.lapNumber !== activeLap.lapNumber
-      ? bestLap
-      : null;
+  // Load secondary comparison session when custom compare mode is active
+  useEffect(() => {
+    if (compareMode !== 'custom') return;
+    if (compareSessionId === activeSession.id) {
+      setCompareSession(activeSession);
+      return;
+    }
+    if (compareSessionId === demoSession.id) {
+      setCompareSession(demoSession);
+      return;
+    }
+    if (liveSession && compareSessionId === liveSession.id) {
+      setCompareSession(liveSession);
+      return;
+    }
+    if (window.apexAPI) {
+      window.apexAPI.loadSession(compareSessionId).then((loaded) => {
+        if (loaded && loaded.laps.length > 0) {
+          setCompareSession(loaded);
+          setCompareLapNum(loaded.laps[0].lapNumber);
+        }
+      });
+    }
+  }, [compareMode, compareSessionId, activeSession, demoSession, liveSession]);
+
+  const refLap = useMemo(() => {
+    if (compareMode === 'none') return null;
+    if (compareMode === 'custom' && compareSession) {
+      return (
+        compareSession.laps.find((l) => l.lapNumber === compareLapNum) ??
+        compareSession.laps[0] ??
+        null
+      );
+    }
+    return bestLap && activeLap && bestLap.lapNumber !== activeLap.lapNumber ? bestLap : null;
+  }, [compareMode, compareSession, compareLapNum, bestLap, activeLap]);
 
   const analysis = useMemo(
     () => analyzeLapForSetup(activeLap, activeSession.trackName, thresholdMm),
@@ -146,27 +184,51 @@ export const TelemetryStudio: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const processImportedFile = async (file: File) => {
+    try {
+      let parsed: RecordedSession;
+      if (file.name.toLowerCase().endsWith('.ibt')) {
+        const buf = await file.arrayBuffer();
+        parsed = parseIbtFile(buf, file.name);
+        setImportNotice(`Fichier .ibt importé : ${parsed.trackName} (${parsed.laps.length} tours)`);
+      } else {
+        const text = await file.text();
+        parsed = JSON.parse(text) as RecordedSession;
+        if (!parsed || !Array.isArray(parsed.laps) || parsed.laps.length === 0) {
+          throw new Error('JSON sans tours valides.');
+        }
+        if (!parsed.id) parsed.id = `import-${Date.now()}`;
+        setImportNotice(`Session JSON importée : ${parsed.trackName} (${parsed.laps.length} tours)`);
+      }
+      if (window.apexAPI) {
+        await window.apexAPI.saveSession(parsed);
+        await refreshSessionList();
+      }
+      setActiveSession(parsed);
+      setSelectedSessionId(parsed.id);
+      setSelectedLapNum(parsed.laps[0].lapNumber);
+      setCursorIndex(0);
+      window.setTimeout(() => setImportNotice(''), 4500);
+    } catch (err) {
+      setImportNotice(
+        `Erreur import : ${err instanceof Error ? err.message : 'Format non reconnu'}`
+      );
+      window.setTimeout(() => setImportNotice(''), 5000);
+    }
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as RecordedSession;
-      if (parsed && Array.isArray(parsed.laps) && parsed.laps.length > 0) {
-        if (!parsed.id) parsed.id = `import-${Date.now()}`;
-        if (window.apexAPI) {
-          await window.apexAPI.saveSession(parsed);
-          await refreshSessionList();
-        }
-        setActiveSession(parsed);
-        setSelectedSessionId(parsed.id);
-        setSelectedLapNum(parsed.laps[0].lapNumber);
-      }
-    } catch {
-      // ignore invalid json
-    } finally {
-      e.target.value = '';
-    }
+    await processImportedFile(file);
+    e.target.value = '';
+  };
+
+  const handleDropFile = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingFile(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) await processImportedFile(file);
   };
 
   const handleDeleteSession = async () => {
@@ -185,7 +247,36 @@ export const TelemetryStudio: React.FC = () => {
   }
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-[#06080c] text-slate-100 overflow-hidden">
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!isDraggingFile) setIsDraggingFile(true);
+      }}
+      onDragLeave={() => setIsDraggingFile(false)}
+      onDrop={handleDropFile}
+      className={`relative flex-1 min-h-0 flex flex-col bg-[#06080c] text-slate-100 overflow-hidden ${
+        isDraggingFile ? 'ring-2 ring-inset ring-cyan-400' : ''
+      }`}
+    >
+      {isDraggingFile && (
+        <div className="pointer-events-none absolute inset-0 z-30 bg-cyan-950/60 backdrop-blur-sm flex items-center justify-center">
+          <div className="px-6 py-4 rounded-xl bg-[#0b0e14] border-2 border-dashed border-cyan-400 text-center">
+            <div className="text-sm font-black text-cyan-300">
+              Déposez votre fichier iRacing .ibt ou .json
+            </div>
+            <div className="text-xs text-slate-400 mt-1">
+              Import natif binaire 60 Hz &amp; comparaison de tours instantanée
+            </div>
+          </div>
+        </div>
+      )}
+
+      {importNotice && (
+        <div className="px-3 py-1 bg-cyan-500/15 border-b border-cyan-500/30 text-[11px] font-semibold text-cyan-200 flex items-center justify-between shrink-0">
+          <span>{importNotice}</span>
+        </div>
+      )}
+
       {/* Studio Top Bar */}
       <div className="px-3 py-2 border-b border-white/10 bg-[#0a0d13] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 flex-nowrap min-w-0">
@@ -229,15 +320,57 @@ export const TelemetryStudio: React.FC = () => {
             })}
           </div>
 
-          <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer whitespace-nowrap">
-            <input
-              type="checkbox"
-              checked={compareBest}
-              onChange={(e) => setCompareBest(e.target.checked)}
-              className="accent-cyan-400"
-            />
-            Comparer Best
-          </label>
+          {/* Side-by-side 2-Lap Comparison Selector */}
+          <div className="flex items-center gap-1.5">
+            <select
+              value={compareMode}
+              onChange={(e) => setCompareMode(e.target.value as 'best' | 'custom' | 'none')}
+              className="px-2 py-1 rounded-lg bg-black/50 border border-white/15 text-[11px] font-semibold text-cyan-300"
+              title="Mode de comparaison"
+            >
+              <option value="best" className="bg-[#0b0e14]">Réf : Meilleur tour</option>
+              <option value="custom" className="bg-[#0b0e14]">Comparer 2 tours (A vs B)</option>
+              <option value="none" className="bg-[#0b0e14]">Sans référence</option>
+            </select>
+
+            {compareMode === 'custom' && (
+              <>
+                <select
+                  value={compareSessionId}
+                  onChange={(e) => setCompareSessionId(e.target.value)}
+                  className="max-w-[165px] truncate px-2 py-1 rounded-lg bg-black/50 border border-amber-500/30 text-[11px] text-amber-200"
+                >
+                  <option value={activeSession.id} className="bg-[#0b0e14]">
+                    Même session
+                  </option>
+                  <option value={demoSession.id} className="bg-[#0b0e14]">
+                    [Démo] {demoSession.trackName}
+                  </option>
+                  {savedMetas
+                    .filter((m) => m.id !== activeSession.id)
+                    .map((m) => (
+                      <option key={m.id} value={m.id} className="bg-[#0b0e14]">
+                        {m.trackName} ({m.lapCount}T)
+                      </option>
+                    ))}
+                </select>
+
+                {compareSession && (
+                  <select
+                    value={compareLapNum}
+                    onChange={(e) => setCompareLapNum(Number(e.target.value))}
+                    className="px-2 py-1 rounded-lg bg-black/50 border border-amber-500/30 text-[11px] font-mono text-amber-300"
+                  >
+                    {compareSession.laps.map((l) => (
+                      <option key={l.lapNumber} value={l.lapNumber} className="bg-[#0b0e14]">
+                        B: T{l.lapNumber} ({formatLapTime(l.lapTimeSec)})
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -268,16 +401,16 @@ export const TelemetryStudio: React.FC = () => {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".json"
-            onChange={handleImportJson}
+            accept=".ibt,.json"
+            onChange={handleImportFile}
             className="hidden"
           />
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 flex items-center gap-1"
-            title="Importer une session JSON"
+            className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-bold text-emerald-300 flex items-center gap-1"
+            title="Importer un fichier iRacing .ibt ou une session JSON"
           >
-            <Upload className="w-3.5 h-3.5" /> Importer
+            <Upload className="w-3.5 h-3.5" /> Importer .ibt / .json
           </button>
           <button
             onClick={handleExportJson}

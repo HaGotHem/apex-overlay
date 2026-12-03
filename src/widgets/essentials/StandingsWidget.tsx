@@ -381,9 +381,12 @@ export const StandingsWidget: React.FC<WidgetProps> = ({ telemetry, config, widg
     }
   };
 
+  const autoHeight = Boolean(widgetConfig.autoFitHeight);
+
   return (
     <OverlayCard
       noPadding
+      autoHeight={autoHeight}
       headerContent={
         <div className="w-full flex items-center justify-between gap-2 text-[10.5px]">
           <div className="flex items-center gap-2 min-w-0">
@@ -426,7 +429,7 @@ export const StandingsWidget: React.FC<WidgetProps> = ({ telemetry, config, widg
         ) : undefined
       }
     >
-      <div className="w-full h-full overflow-hidden flex flex-col">
+      <div className={`w-full ${autoHeight ? '' : 'h-full overflow-hidden'} flex flex-col`}>
         {/* Column headers */}
         <div
           className={`grid items-center gap-1 px-2 py-1 text-[8.5px] font-bold uppercase tracking-wider border-b ${mutedText}`}
@@ -439,7 +442,7 @@ export const StandingsWidget: React.FC<WidgetProps> = ({ telemetry, config, widg
           {activeColumns.map(renderHeaderLabel)}
         </div>
 
-        <div className="flex-1 overflow-y-auto">
+        <div className={autoHeight ? '' : 'flex-1 overflow-y-auto'}>
           {groups.map((group) => (
             <div key={group.classId}>
               {showClassSeparators && (

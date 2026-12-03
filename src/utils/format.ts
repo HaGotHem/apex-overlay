@@ -124,3 +124,11 @@ export function getCardinalDirection(deg: number): string {
   const idx = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
   return dirs[idx];
 }
+
+export function toLocalDayKey(date: Date | number): string {
+  const d = typeof date === 'number' ? new Date(date) : date;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}

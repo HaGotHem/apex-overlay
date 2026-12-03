@@ -15,6 +15,7 @@ import mmap
 import re
 import struct
 import sys
+import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -128,11 +129,12 @@ def parse_session_yaml_minimal(text: str) -> Dict[str, Any]:
     Extracts WeekendInfo, DriverInfo.Drivers, SessionInfo.Sessions, and DriverInfo scalars.
     """
     result: Dict[str, Any] = {
-        "WeekendInfo": {},
+        "WeekendInfo": {"WeekendOptions": {}},
         "DriverInfo": {"Drivers": []},
         "SessionInfo": {"Sessions": []},
     }
     section = ""
+    in_weekend_options = False
     in_drivers = False
     in_sessions = False
     current_driver: Optional[Dict[str, Any]] = None
@@ -146,15 +148,23 @@ def parse_session_yaml_minimal(text: str) -> Dict[str, Any]:
 
         if indent == 0 and line.endswith(":"):
             section = line[:-1]
+            in_weekend_options = False
             in_drivers = False
             in_sessions = False
             continue
 
         if section == "WeekendInfo":
-            if indent == 1 or indent == 2:
+            if indent in (1, 2):
+                if line == "WeekendOptions:":
+                    in_weekend_options = True
+                    continue
+                in_weekend_options = False
                 if ":" in line and not line.startswith("-"):
                     k, v = line.split(":", 1)
                     result["WeekendInfo"][k.strip()] = _parse_scalar(v)
+            elif in_weekend_options and indent >= 3 and ":" in line and not line.startswith("-"):
+                k, v = line.split(":", 1)
+                result["WeekendInfo"]["WeekendOptions"][k.strip()] = _parse_scalar(v)
 
         elif section == "DriverInfo":
             if line == "Drivers:":
@@ -237,6 +247,93 @@ def parse_km_from_length(val: Any) -> float:
                 return num * 1.60934
             return num
     return 5.0
+
+
+def parse_int_safe(val: Any, default: int = 0) -> int:
+    if isinstance(val, bool):
+        return int(val)
+    if isinstance(val, (int, float)):
+        return int(val)
+    if isinstance(val, str):
+        s = val.strip().lower()
+        if s in ("", "unlimited", "none", "n/a"):
+            return default
+        try:
+            return int(float(s))
+        except ValueError:
+            return default
+    return default
+
+
+def normalize_iracing_category(raw_cat: Any, car_name: str = "", class_name: str = "") -> str:
+    s = str(raw_cat or "").strip().lower().replace("_", "").replace(" ", "")
+    if s in ("sportscar", "sportscars"):
+        return "sports_car"
+    if s in ("formulacar", "formulacars", "openwheel"):
+        return "formula_car"
+    if s == "oval":
+        return "oval"
+    if s == "dirtoval":
+        return "dirt_oval"
+    if s == "dirtroad":
+        return "dirt_road"
+    # Legacy "Road" category: split Sports Car vs Formula Car
+    haystack = f"{car_name} {class_name}".lower()
+    formula_kw = (
+        "formula", "f1", "f3", "f4", "super formula", "indy",
+        "dallara ir", "vee", "ray ff", "skip barber", "usf",
+        "lotus", "w12", "w13", "mp4-30", "fr3.5", "pro 2000",
+    )
+    if any(k in haystack for k in formula_kw):
+        return "formula_car"
+    return "sports_car"
+
+
+def parse_license_details(lic_str: str, lic_sublevel: Any = None) -> Tuple[str, float]:
+    letter = "R"
+    sr = 2.50
+    m = re.match(r"^\s*([A-Za-z]+)\s*([0-9]+(?:\.[0-9]+)?)?", str(lic_str or "R 2.50"))
+    if m:
+        raw_let = m.group(1).upper()
+        if raw_let.startswith("PRO"):
+            letter = "P"
+        elif raw_let[0] in ("R", "D", "C", "B", "A", "P"):
+            letter = raw_let[0]
+        if m.group(2):
+            try:
+                sr = float(m.group(2))
+            except ValueError:
+                pass
+    sub = parse_int_safe(lic_sublevel, 0)
+    if sub > 0:
+        sr = round(sub / 100.0, 2)
+    return letter, sr
+
+
+def compute_elo_deltas(class_drivers: List[Dict[str, Any]], is_official: bool) -> Dict[int, int]:
+    if not is_official:
+        return {}
+    ranked = [
+        d for d in class_drivers
+        if d.get("iRating", 0) > 0 and d.get("classPosition", 0) > 0
+    ]
+    n = len(ranked)
+    if n < 2:
+        return {}
+    c = 1600.0 / math.log(2.0)
+    deltas: Dict[int, int] = {}
+    for d in ranked:
+        ir_i = float(d["iRating"])
+        pos_i = float(d["classPosition"])
+        expected = 0.0
+        for opp in ranked:
+            if opp["carIdx"] == d["carIdx"]:
+                continue
+            ir_j = float(opp["iRating"])
+            expected += 1.0 / (1.0 + math.exp((ir_j - ir_i) / c))
+        actual = n - pos_i
+        deltas[d["carIdx"]] = int(round(((actual - expected) * 200.0) / n))
+    return deltas
 
 
 class IRacingSharedMem:
@@ -504,11 +601,13 @@ class IRacingSharedMem:
                     "isPaceCar": False,
                     "pitStops": self.pit_stop_counts.get(cidx, 0),
                     "tyreCompound": "D",
-                    "incidents": int(d.get("CurDriverIncidentCount", 0) or 0),
+                    "incidents": parse_int_safe(d.get("CurDriverIncidentCount", 0), 0),
                     "speedKmh": 0.0,
                     "estTime": float(arr_est[cidx]) if cidx < len(arr_est) else 0.0,
                     "offTrack": surf == 0,
                     "_classEst": c_est,
+                    "_userId": parse_int_safe(d.get("UserID", 0), 0),
+                    "_licSub": d.get("LicSubLevel"),
                 }
             )
 
@@ -565,12 +664,17 @@ class IRacingSharedMem:
                     }
                 )
 
-        # Clean internal helper key
+        # Clean internal helper key and save player userId/licSub before popping
+        player_driver = next((d for d in drivers if d["isPlayer"]), None)
+        player_user_id = player_driver.get("_userId", 0) if player_driver else parse_int_safe(driver_info.get("DriverUserID", 0), 0)
+        player_lic_sub = player_driver.get("_licSub") if player_driver else None
+
         for d in drivers:
             d.pop("_classEst", None)
+            d.pop("_userId", None)
+            d.pop("_licSub", None)
 
         # Player telemetry
-        player_driver = next((d for d in drivers if d["isPlayer"]), None)
         speed_ms = float(g("Speed", 0.0))
         speed_kmh = speed_ms * 3.6
         rpm = float(g("RPM", 0.0))
@@ -706,6 +810,45 @@ class IRacingSharedMem:
         behind = [abs(d["relativeGap"]) for d in relative if d["relativeGap"] < 0]
 
         class_drivers = [d for d in drivers if d["classId"] == player_class_id]
+
+        # Official status, category, session best lap & live Elo iRating gain
+        wk_opts = weekend.get("WeekendOptions", {}) if isinstance(weekend.get("WeekendOptions"), dict) else {}
+        raw_official = weekend.get("Official", wk_opts.get("Official", 1))
+        is_official = parse_int_safe(raw_official, 1) != 0 if not isinstance(raw_official, bool) else raw_official
+        session_type_str = str(cur_session.get("SessionType", "Practice"))
+        is_race_session = "race" in session_type_str.lower()
+
+        if is_race_session and is_official:
+            class_groups: Dict[int, List[Dict[str, Any]]] = {}
+            for drv in drivers:
+                class_groups.setdefault(drv["classId"], []).append(drv)
+            for grp in class_groups.values():
+                elo_map = compute_elo_deltas(grp, True)
+                for drv in grp:
+                    if drv["carIdx"] in elo_map:
+                        drv["iRatingDelta"] = elo_map[drv["carIdx"]]
+
+        class_best_laps = [d["bestLapTime"] for d in class_drivers if d["bestLapTime"] > 5.0]
+        all_best_laps = [d["bestLapTime"] for d in drivers if d["bestLapTime"] > 5.0]
+        session_best_lap_time = (
+            min(class_best_laps) if class_best_laps else (min(all_best_laps) if all_best_laps else 0.0)
+        )
+        if best_lap_time > 5.0 and (session_best_lap_time <= 0 or best_lap_time < session_best_lap_time):
+            session_best_lap_time = best_lap_time
+
+        raw_cat = weekend.get("Category", weekend.get("TrackType", ""))
+        norm_category = normalize_iracing_category(
+            raw_cat,
+            player_driver["carName"] if player_driver else "",
+            player_driver["className"] if player_driver else "",
+        )
+        lic_letter, lic_sr = parse_license_details(
+            player_driver["licenseLevel"] if player_driver else "R 2.50",
+            player_lic_sub,
+        )
+        incident_limit_val = parse_int_safe(wk_opts.get("IncidentLimit", 17), 0)
+        if str(wk_opts.get("IncidentLimit", "")).strip().lower() == "unlimited":
+            incident_limit_val = 0
 
         # Bottoming / Ride Height & Suspension Telemetry
         is_in_garage = bool(g("IsInGarage", False))
@@ -851,8 +994,13 @@ class IRacingSharedMem:
                 "trackName": str(weekend.get("TrackDisplayName", "iRacing Circuit")),
                 "trackConfig": str(weekend.get("TrackConfigName", "")),
                 "trackLengthKm": round(track_length_km, 3),
-                "trackId": int(weekend.get("TrackID", 0) or 0),
-                "sessionType": str(cur_session.get("SessionType", "Practice")),
+                "trackId": parse_int_safe(weekend.get("TrackID", 0), 0),
+                "subSessionId": parse_int_safe(weekend.get("SubSessionID", 0), 0),
+                "seriesId": parse_int_safe(weekend.get("SeriesID", 0), 0),
+                "category": norm_category,
+                "isOfficial": is_official,
+                "sessionBestLapTime": round(session_best_lap_time, 3),
+                "sessionType": session_type_str,
                 "sessionState": str(int(g("SessionState", 4))),
                 "sessionTime": round(float(g("SessionTime", 0.0)), 2),
                 "sessionTimeRemain": round(sess_time_remain, 2),
@@ -883,6 +1031,8 @@ class IRacingSharedMem:
             },
             "player": {
                 "carIdx": player_idx,
+                "userId": player_user_id,
+                "userName": player_driver["userName"] if player_driver else "Driver",
                 "carName": player_driver["carName"] if player_driver else "iRacing Car",
                 "carNumber": player_driver["carNumber"] if player_driver else "1",
                 "className": player_driver["className"] if player_driver else "GT",
@@ -899,11 +1049,13 @@ class IRacingSharedMem:
                 "lapDeltaBest": round(float(g("LapDeltaToBestLap", 0.0)), 3),
                 "lapDeltaOptimal": round(float(g("LapDeltaToOptimalLap", 0.0)), 3),
                 "lapDeltaSessionBest": round(float(g("LapDeltaToSessionBestLap", 0.0)), 3),
-                "incidents": int(g("PlayerCarMyIncidentCount", 0)),
-                "incidentLimit": int(weekend.get("WeekendOptions", {}).get("IncidentLimit", 17) or 17) if isinstance(weekend.get("WeekendOptions"), dict) else 17,
+                "incidents": parse_int_safe(g("PlayerCarMyIncidentCount", 0), 0),
+                "incidentLimit": incident_limit_val,
                 "iRating": player_driver["iRating"] if player_driver else 2000,
-                "iRatingGain": 0,
+                "iRatingGain": player_driver["iRatingDelta"] if player_driver else 0,
                 "licenseLevel": player_driver["licenseLevel"] if player_driver else "A 3.50",
+                "licenseClass": lic_letter,
+                "safetyRating": lic_sr,
                 "licenseColor": player_driver["licenseColor"] if player_driver else "#2563eb",
                 "speedKmh": round(speed_kmh, 1),
                 "rpm": round(rpm, 0),
@@ -1032,8 +1184,123 @@ class IRacingSharedMem:
         }
 
 
+IRSDK_BROADCAST_PIT_COMMAND = 9
+PIT_CMD_CLEAR = 0
+PIT_CMD_WS = 1
+PIT_CMD_FUEL = 2
+PIT_CMD_LF = 3
+PIT_CMD_RF = 4
+PIT_CMD_LR = 5
+PIT_CMD_RR = 6
+PIT_CMD_CLEAR_TIRES = 7
+PIT_CMD_FR = 8
+PIT_CMD_CLEAR_WS = 9
+PIT_CMD_CLEAR_FR = 10
+PIT_CMD_CLEAR_FUEL = 11
+
+
+class IRacingPitBroadcaster:
+    """Dispatches official IRSDK_BROADCASTMSG pit commands to iRacing on Windows."""
+
+    def __init__(self) -> None:
+        self._msg_id = 0
+        self._user32 = None
+        if sys.platform == "win32":
+            try:
+                self._user32 = ctypes.windll.user32
+                self._msg_id = int(self._user32.RegisterWindowMessageW("IRSDK_BROADCASTMSG"))
+            except Exception:
+                self._msg_id = 0
+
+    def send_raw(self, pit_mode: int, var2: int = 0) -> bool:
+        if not self._user32 or not self._msg_id:
+            return False
+        try:
+            wparam = ((int(pit_mode) & 0xFFFF) << 16) | (IRSDK_BROADCAST_PIT_COMMAND & 0xFFFF)
+            lparam = int(var2) & 0xFFFFFFFF
+            # HWND_BROADCAST = 0xFFFF
+            self._user32.SendNotifyMessageW(0xFFFF, self._msg_id, wparam, lparam)
+            return True
+        except Exception:
+            return False
+
+    def handle_command(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        action = str(payload.get("action", ""))
+        ok = False
+        if action == "clear":
+            ok = self.send_raw(PIT_CMD_CLEAR, 0)
+        elif action == "clear_fuel":
+            ok = self.send_raw(PIT_CMD_CLEAR_FUEL, 0)
+        elif action == "clear_tyres":
+            ok = self.send_raw(PIT_CMD_CLEAR_TIRES, 0)
+        elif action == "windshield":
+            ok = self.send_raw(PIT_CMD_WS, 0)
+        elif action == "fast_repair":
+            ok = self.send_raw(PIT_CMD_FR, 0)
+        elif action == "tyres_all":
+            ok = (
+                self.send_raw(PIT_CMD_LF, 0)
+                and self.send_raw(PIT_CMD_RF, 0)
+                and self.send_raw(PIT_CMD_LR, 0)
+                and self.send_raw(PIT_CMD_RR, 0)
+            )
+        elif action == "fuel":
+            liters = max(0, int(round(float(payload.get("liters", 0)))))
+            if liters <= 0:
+                ok = self.send_raw(PIT_CMD_CLEAR_FUEL, 0)
+            else:
+                ok = self.send_raw(PIT_CMD_FUEL, liters)
+        elif action == "auto_fuel_bundle":
+            liters = max(0, int(round(float(payload.get("liters", 0)))))
+            tyre_policy = str(payload.get("tyrePolicy", "keep"))
+            windshield = bool(payload.get("windshieldTearoff", True))
+            fast_repair = bool(payload.get("fastRepair", False))
+            if liters > 0:
+                ok = self.send_raw(PIT_CMD_FUEL, liters)
+            else:
+                ok = self.send_raw(PIT_CMD_CLEAR_FUEL, 0)
+            if tyre_policy == "none":
+                self.send_raw(PIT_CMD_CLEAR_TIRES, 0)
+            elif tyre_policy == "all":
+                self.send_raw(PIT_CMD_LF, 0)
+                self.send_raw(PIT_CMD_RF, 0)
+                self.send_raw(PIT_CMD_LR, 0)
+                self.send_raw(PIT_CMD_RR, 0)
+            if windshield:
+                self.send_raw(PIT_CMD_WS, 0)
+            else:
+                self.send_raw(PIT_CMD_CLEAR_WS, 0)
+            if fast_repair:
+                self.send_raw(PIT_CMD_FR, 0)
+            else:
+                self.send_raw(PIT_CMD_CLEAR_FR, 0)
+        return {"type": "pit_ack", "action": action, "ok": ok}
+
+
+def _stdin_command_loop(broadcaster: IRacingPitBroadcaster) -> None:
+    try:
+        for raw_line in sys.stdin:
+            line = raw_line.strip()
+            if not line:
+                continue
+            try:
+                msg = json.loads(line)
+                if isinstance(msg, dict) and msg.get("cmd") == "pit":
+                    ack = broadcaster.handle_command(msg)
+                    sys.stdout.write(json.dumps(ack) + "\n")
+                    sys.stdout.flush()
+            except Exception:
+                continue
+    except Exception:
+        pass
+
+
 def main() -> None:
     reader = IRacingSharedMem()
+    broadcaster = IRacingPitBroadcaster()
+    cmd_thread = threading.Thread(target=_stdin_command_loop, args=(broadcaster,), daemon=True)
+    cmd_thread.start()
+
     was_connected = False
     last_status_emit = 0.0
 
@@ -1044,7 +1311,7 @@ def main() -> None:
             was_connected = True
             sys.stdout.write(json.dumps({"type": "telemetry", "data": frame}) + "\n")
             sys.stdout.flush()
-            time.sleep(1.0 / 30.0)
+            time.sleep(1.0 / 60.0)
         else:
             if was_connected or (now - last_status_emit) > 2.0:
                 was_connected = False

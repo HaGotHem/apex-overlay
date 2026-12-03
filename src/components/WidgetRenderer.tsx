@@ -24,8 +24,9 @@ import { PitWindowWidget } from '../widgets/strategy/PitWindowWidget';
 import { PitStallAssistWidget } from '../widgets/strategy/PitStallAssistWidget';
 import { TyresWidget } from '../widgets/strategy/TyresWidget';
 import { TrackConditionsWidget } from '../widgets/strategy/TrackConditionsWidget';
+import { RainRadarWidget } from '../widgets/strategy/RainRadarWidget';
 
-// Pilotage (8)
+// Pilotage (9)
 import { SpeedGearRpmWidget } from '../widgets/driving/SpeedGearRpmWidget';
 import { RaceDashboardWidget } from '../widgets/driving/RaceDashboardWidget';
 import { DeltaWidget } from '../widgets/driving/DeltaWidget';
@@ -35,6 +36,7 @@ import { DamageWidget } from '../widgets/driving/DamageWidget';
 import { RaceCardWidget } from '../widgets/driving/RaceCardWidget';
 import { CustomReadoutWidget } from '../widgets/driving/CustomReadoutWidget';
 import { BottomingDetectorWidget } from '../widgets/driving/BottomingDetectorWidget';
+import { ElectronicsHudWidget } from '../widgets/driving/ElectronicsHudWidget';
 
 // Environnement (8)
 import { RadarWidget } from '../widgets/environment/RadarWidget';
@@ -84,6 +86,7 @@ const WIDGET_COMPONENTS: Record<WidgetId, React.FC<WidgetProps>> = {
   'pit-stall-assist': PitStallAssistWidget,
   tyres: TyresWidget,
   'track-conditions': TrackConditionsWidget,
+  'rain-radar': RainRadarWidget,
 
   'speed-gear-rpm': SpeedGearRpmWidget,
   'race-dashboard': RaceDashboardWidget,
@@ -94,6 +97,7 @@ const WIDGET_COMPONENTS: Record<WidgetId, React.FC<WidgetProps>> = {
   'race-card': RaceCardWidget,
   'custom-readout': CustomReadoutWidget,
   'bottoming-detector': BottomingDetectorWidget,
+  'electronics-hud': ElectronicsHudWidget,
 
   radar: RadarWidget,
   'side-bars': SideBarsWidget,

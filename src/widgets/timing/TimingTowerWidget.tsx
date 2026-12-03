@@ -11,17 +11,20 @@ export const TimingTowerWidget: React.FC<WidgetProps> = ({ telemetry, widgetConf
   const showTyreCompound = s.showTyreCompound === true;
   const drivers = telemetry.drivers.slice(0, maxRows);
 
+  const autoHeight = Boolean(widgetConfig.autoFitHeight);
+
   return (
     <OverlayCard
       title="Timing Tower"
       noPadding
+      autoHeight={autoHeight}
       badge={
         <span className="text-[10px] font-mono font-bold text-cyan-300 tabular-nums">
           L{telemetry.player.lap}
         </span>
       }
     >
-      <div className="h-full overflow-y-auto divide-y divide-white/[0.04] tabular-nums">
+      <div className={`${autoHeight ? '' : 'h-full overflow-y-auto'} divide-y divide-white/[0.04] tabular-nums`}>
         {drivers.map((d) => {
           const code = d.shortName
             .replace(/^[^.]+\.\s*/, '')

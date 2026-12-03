@@ -89,9 +89,12 @@ export const CrewChiefRadioWidget: React.FC<WidgetProps> = ({
 
   const visible = [...messages].reverse().slice(0, maxMessages);
 
+  const autoHeight = Boolean(widgetConfig.autoFitHeight);
+
   return (
     <OverlayCard
       title={`Radio · ${engineerName}`}
+      autoHeight={autoHeight}
       alertColor={txActive ? '#22c55e' : undefined}
       badge={
         <div className="flex items-center gap-1.5 text-[10px] font-mono">

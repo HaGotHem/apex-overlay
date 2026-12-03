@@ -190,10 +190,13 @@ export const RelativeWidget: React.FC<WidgetProps> = ({ telemetry, config, widge
     }
   };
 
+  const autoHeight = Boolean(widgetConfig.autoFitHeight);
+
   return (
     <OverlayCard
       title="Relative"
       noPadding
+      autoHeight={autoHeight}
       badge={
         <span className={`text-[10px] ov-num font-semibold ${mutedText}`}>
           P{telemetry.player.classPosition}/{telemetry.player.totalClassCars} · {telemetry.player.className}
@@ -215,7 +218,7 @@ export const RelativeWidget: React.FC<WidgetProps> = ({ telemetry, config, widge
       }
     >
       <div
-        className={`w-full h-full flex flex-col justify-center ${
+        className={`w-full ${autoHeight ? '' : 'h-full'} flex flex-col justify-center ${
           theme.surfaceStyle === 'raised-glass'
             ? 'p-1 gap-[2px]'
             : 'divide-y divide-white/[0.045]'

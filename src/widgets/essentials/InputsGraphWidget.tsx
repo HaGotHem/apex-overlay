@@ -3,7 +3,7 @@ import { OverlayCard } from '../../components/OverlayCard';
 import { useWidgetTheme } from '../../context/ThemeContext';
 import { hexToRgba } from '../../registry/themes';
 import { formatGear, formatSpeed } from '../../utils/format';
-import { SteeringWheelSvg } from '../shared/overlayPrimitives';
+import { normalizeWheelStyle, SteeringWheelSvg } from '../shared/overlayPrimitives';
 import type { WidgetProps } from '../types';
 
 export const InputsGraphWidget: React.FC<WidgetProps> = ({
@@ -19,16 +19,31 @@ export const InputsGraphWidget: React.FC<WidgetProps> = ({
   const showClutch = s.showClutch === true;
   const showGearSpeed = s.showGearSpeed !== false;
   const showWheel = s.showWheel !== false;
-  const wheelStyle = (String(s.wheelStyle ?? 'gt') === 'formula' ? 'formula' : 'gt') as
-    | 'gt'
-    | 'formula';
+  const wheelStyle = normalizeWheelStyle(s.wheelStyle, 'gt');
   const showPedalBars = s.showPedalBars !== false;
+  const showPeakHold = s.showPeakHold !== false;
+  const brakeTargetPct = Math.max(0, Math.min(100, Number(s.brakeTargetPct ?? 80)));
   const showAbsHighlights = s.showAbsHighlights !== false;
   const barFillStyleSetting = String(s.barFillStyle ?? 'auto');
   const lineWidth = Number(s.lineWidth ?? 2.2);
   const sampleCount = Number(s.sampleCount ?? 180);
 
+  const peaksRef = useRef({ brake: { val: 0, ts: 0 }, throttle: { val: 0, ts: 0 } });
   const p = telemetry.player;
+  const brakePctNow = Math.round(p.brake * 100);
+  const throttlePctNow = Math.round(p.throttle * 100);
+  if (showPeakHold) {
+    const now = performance.now();
+    if (brakePctNow >= peaksRef.current.brake.val || now - peaksRef.current.brake.ts > 1200) {
+      peaksRef.current.brake = { val: brakePctNow, ts: now };
+    }
+    if (
+      throttlePctNow >= peaksRef.current.throttle.val ||
+      now - peaksRef.current.throttle.ts > 1200
+    ) {
+      peaksRef.current.throttle = { val: throttlePctNow, ts: now };
+    }
+  }
   const speed = formatSpeed(p.speedKmh, config.settings.units);
   const steerDeg = Math.round((p.steeringRad * 180) / Math.PI);
   const rpmRatio =
@@ -78,6 +93,20 @@ export const InputsGraphWidget: React.FC<WidgetProps> = ({
       ctx.moveTo(0, y);
       ctx.lineTo(w, y);
       ctx.stroke();
+    }
+
+    // Configurable brake target dashed line
+    if (brakeTargetPct > 0) {
+      const targetY = h - 4 - (brakeTargetPct / 100) * (h - 8);
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = hexToRgba(theme.palette.brake, 0.55);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, targetY);
+      ctx.lineTo(w, targetY);
+      ctx.stroke();
+      ctx.restore();
     }
 
     const samples = inputHistory.slice(-sampleCount);
@@ -156,6 +185,7 @@ export const InputsGraphWidget: React.FC<WidgetProps> = ({
     showSteering,
     showClutch,
     showAbsHighlights,
+    brakeTargetPct,
     lineWidth,
     sampleCount,
     theme.palette,
@@ -221,16 +251,28 @@ export const InputsGraphWidget: React.FC<WidgetProps> = ({
 
             <div className="flex flex-col items-center h-full justify-end gap-0.5 w-4">
               <div
-                className="w-full flex-1 rounded-[3px] overflow-hidden flex items-end ov-recessed"
+                className="relative w-full flex-1 rounded-[3px] overflow-hidden flex items-end ov-recessed"
                 style={{ backgroundColor: wellBg }}
               >
                 <div
                   className={`w-full ${fillClass}`}
                   style={{
-                    height: `${Math.round(p.brake * 100)}%`,
+                    height: `${brakePctNow}%`,
                     backgroundColor: p.absActive ? theme.palette.warn : theme.palette.brake,
                   }}
                 />
+                {brakeTargetPct > 0 && (
+                  <div
+                    className="absolute inset-x-0 border-t border-dashed border-white/50 pointer-events-none"
+                    style={{ bottom: `${brakeTargetPct}%` }}
+                  />
+                )}
+                {showPeakHold && peaksRef.current.brake.val > brakePctNow + 2 && (
+                  <div
+                    className="absolute inset-x-0 h-[2px] bg-white pointer-events-none"
+                    style={{ bottom: `min(calc(100% - 2px), ${peaksRef.current.brake.val}%)` }}
+                  />
+                )}
               </div>
               <span className="text-[8px] font-bold" style={{ color: theme.palette.brake }}>
                 B
@@ -239,16 +281,22 @@ export const InputsGraphWidget: React.FC<WidgetProps> = ({
 
             <div className="flex flex-col items-center h-full justify-end gap-0.5 w-4">
               <div
-                className="w-full flex-1 rounded-[3px] overflow-hidden flex items-end ov-recessed"
+                className="relative w-full flex-1 rounded-[3px] overflow-hidden flex items-end ov-recessed"
                 style={{ backgroundColor: wellBg }}
               >
                 <div
                   className={`w-full ${fillClass}`}
                   style={{
-                    height: `${Math.round(p.throttle * 100)}%`,
+                    height: `${throttlePctNow}%`,
                     backgroundColor: theme.palette.throttle,
                   }}
                 />
+                {showPeakHold && peaksRef.current.throttle.val > throttlePctNow + 2 && (
+                  <div
+                    className="absolute inset-x-0 h-[2px] bg-white pointer-events-none"
+                    style={{ bottom: `min(calc(100% - 2px), ${peaksRef.current.throttle.val}%)` }}
+                  />
+                )}
               </div>
               <span className="text-[8px] font-bold" style={{ color: theme.palette.throttle }}>
                 T

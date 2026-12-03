@@ -16,6 +16,8 @@ export const FuelCalculatorWidget: React.FC<WidgetProps> = ({ telemetry, config,
   const lowFuelAlertLaps = Number(s.lowFuelAlertLaps ?? 2.2);
   const showPitRecommendation = s.showPitRecommendation !== false;
   const showPitLedGauge = s.showPitLedGauge !== false;
+  const showAutoFuelStatus = s.showAutoFuelStatus !== false;
+  const autoFuelCfg = config.settings.autoFuel;
 
   const avgBurn = p.fuelUseAvg5L > 0 ? p.fuelUseAvg5L : p.fuelUsePerLapL;
   const maxBurn = Math.max(avgBurn * 1.08, p.fuelUseLastLapL, p.fuelUsePerLapL);
@@ -64,13 +66,10 @@ export const FuelCalculatorWidget: React.FC<WidgetProps> = ({ telemetry, config,
 
   const badgeNode = showPitRecommendation ? (
     <span
-      className={`text-[9.5px] ov-num font-extrabold px-1.5 py-[2px] rounded-[4px] tracking-wide ${
-        lowFuel && !theme.lowPerformanceMode ? 'animate-pulse' : ''
-      }`}
+      className="text-[9.5px] ov-num font-extrabold px-1.5 py-[1.5px] rounded-[3px] tracking-wide"
       style={{
-        backgroundColor: hexToRgba(statusColor, 0.2),
+        backgroundColor: hexToRgba(statusColor, 0.18),
         color: statusColor,
-        border: `1px solid ${hexToRgba(statusColor, 0.5)}`,
       }}
     >
       {lowFuel
@@ -88,9 +87,24 @@ export const FuelCalculatorWidget: React.FC<WidgetProps> = ({ telemetry, config,
       alertColor={lowFuel ? theme.palette.crit : undefined}
       badge={badgeNode}
       footer={
-        <div className={`w-full flex items-center justify-between text-[9.5px] ov-num ${mutedText}`}>
+        <div className={`w-full flex items-center justify-between gap-1 text-[9.5px] ov-num ${mutedText}`}>
           <span>MARGE +{safetyLaps.toFixed(1)} T</span>
-          <span>COURSE ~{lapsRemainSafe} T</span>
+          {showAutoFuelStatus && autoFuelCfg?.enabled ? (
+            <span
+              className="px-1 py-[0.5px] rounded font-bold text-[8.5px]"
+              style={{
+                backgroundColor: hexToRgba(
+                  autoFuelCfg.autoApplyInPits ? theme.palette.deltaGood : theme.accentColor,
+                  0.16
+                ),
+                color: autoFuelCfg.autoApplyInPits ? theme.palette.deltaGood : theme.accentColor,
+              }}
+            >
+              AUTO-FUEL {autoFuelCfg.autoApplyInPits ? 'AUTO' : 'PRÊT'}
+            </span>
+          ) : (
+            <span>COURSE ~{lapsRemainSafe} T</span>
+          )}
           <span>PIT {p.pitStopsRemaining}</span>
         </div>
       }
@@ -111,9 +125,9 @@ export const FuelCalculatorWidget: React.FC<WidgetProps> = ({ telemetry, config,
           </div>
 
           <div
-            className="w-full h-2.5 rounded-full overflow-hidden ov-recessed"
+            className="w-full h-2 rounded-full overflow-hidden ov-recessed"
             style={{
-              backgroundColor: isLight ? 'rgba(15,23,42,0.1)' : 'rgba(0,0,0,0.45)',
+              backgroundColor: isLight ? 'rgba(15,23,42,0.1)' : 'rgba(0,0,0,0.48)',
             }}
           >
             <div
@@ -129,18 +143,17 @@ export const FuelCalculatorWidget: React.FC<WidgetProps> = ({ telemetry, config,
         </div>
 
         {layoutStyle === 'matrix' ? (
-          /* RaceLab / P1Doks AVG / MAX / LAST strategy matrix */
+          /* Direct hairline strategy matrix — no nested double-card box */
           <div
-            className="rounded-md overflow-hidden border"
+            className="border-y"
             style={{
-              borderColor: isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.08)',
-              backgroundColor: isLight ? 'rgba(15,23,42,0.03)' : 'rgba(0,0,0,0.24)',
+              borderColor: isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.06)',
             }}
           >
             <div
-              className={`grid grid-cols-[44px_1fr_1fr_1fr] px-2 py-1 text-[8.5px] font-bold uppercase tracking-wider border-b ${mutedText}`}
+              className={`grid grid-cols-[44px_1fr_1fr_1fr] px-1.5 py-1 text-[8.5px] font-bold uppercase tracking-wider border-b ${mutedText}`}
               style={{
-                borderColor: isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.06)',
+                borderColor: isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.05)',
               }}
             >
               <span>Mode</span>
@@ -158,7 +171,7 @@ export const FuelCalculatorWidget: React.FC<WidgetProps> = ({ telemetry, config,
               return (
                 <div
                   key={row.label}
-                  className="grid grid-cols-[44px_1fr_1fr_1fr] items-center px-2 py-[3.5px] text-[10.5px] border-b last:border-b-0"
+                  className="grid grid-cols-[44px_1fr_1fr_1fr] items-center px-1.5 py-[3.5px] text-[10.5px] border-b last:border-b-0"
                   style={{
                     borderColor: isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.04)',
                     backgroundColor: row.active ? hexToRgba(theme.accentColor, 0.1) : undefined,

@@ -1,5 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { AppConfig, LayoutProfile, WidgetId } from '../types/overlay';
+import type {
+  AppConfig,
+  DisplayInfo,
+  LayoutProfile,
+  PitCommandPayload,
+  WidgetId,
+  WidgetInstanceConfig,
+} from '../types/overlay';
+import type {
+  CareerDashboardData,
+  LicenseCategory,
+  LicenseClass,
+  LicenseProfile,
+  RaceRecord,
+} from '../types/dashboard';
+import type { EndurancePlan } from '../types/endurance';
 import type { RecordedSession, RecordedSessionMeta } from '../types/telemetrySession';
 import {
   applyProfileToConfig,
@@ -7,6 +22,8 @@ import {
   snapshotCurrentProfile,
 } from '../registry/profiles';
 import { createDefaultConfig, WIDGET_REGISTRY } from '../registry/widgets';
+import { isAutoHeightWidget } from '../utils/layoutEngine';
+import { normalizeVisibilityRules } from '../utils/visibilityEngine';
 
 declare global {
   interface Window {
@@ -17,6 +34,11 @@ declare global {
         id: WidgetId,
         patch: Partial<AppConfig['widgets'][WidgetId]>
       ) => Promise<AppConfig>;
+      batchUpdateWidgets: (
+        patches: Partial<Record<WidgetId, Partial<WidgetInstanceConfig>>>
+      ) => Promise<AppConfig>;
+      fitOverlayHeight: (id: WidgetId, logicalHeight: number) => Promise<void>;
+      listDisplays: () => Promise<DisplayInfo[]>;
       applyProfile: (profileId: string) => Promise<AppConfig>;
       saveProfile: (name: string, description?: string) => Promise<AppConfig>;
       deleteProfile: (profileId: string) => Promise<AppConfig>;
@@ -24,6 +46,47 @@ declare global {
       importConfig: (incoming: Partial<AppConfig>) => Promise<AppConfig>;
       resetLayout: () => Promise<AppConfig>;
       getIRacingStatus: () => Promise<{ connected: boolean; port: number }>;
+      getNetworkInfo: () => Promise<{ port: number; lanIps: string[]; clientCount: number }>;
+      sendPitCommand: (payload: PitCommandPayload) => Promise<{ ok: boolean }>;
+      applyAutoFuelNow: () => Promise<{ ok: boolean; liters: number; message: string }>;
+      cycleDashModule: (side: 'left' | 'right') => Promise<AppConfig>;
+      getEndurancePlan: () => Promise<EndurancePlan>;
+      saveEndurancePlan: (plan: EndurancePlan) => Promise<EndurancePlan>;
+      sendEnduranceDiscord: (
+        webhookUrl: string,
+        content: string,
+        embed?: {
+          title: string;
+          description?: string;
+          color?: number;
+          fields?: Array<{ name: string; value: string; inline?: boolean }>;
+        }
+      ) => Promise<{ ok: boolean; error?: string }>;
+      syncIRacingApi: (params: {
+        email?: string;
+        password?: string;
+        cookieHeader?: string;
+      }) => Promise<{
+        ok: boolean;
+        error?: string;
+        driverName?: string;
+        custId?: number;
+        races: RaceRecord[];
+        licensesPatch: Partial<Record<LicenseCategory, Partial<LicenseProfile>>>;
+        schedule: Array<{
+          seriesId: number;
+          seriesName: string;
+          category: LicenseCategory;
+          licenseMin: LicenseClass;
+          weekNum: number;
+          trackName: string;
+          trackConfig: string;
+          carClass: string;
+          raceLength: string;
+          fixedSetup: boolean;
+          official: boolean;
+        }>;
+      }>;
       copyText: (text: string) => Promise<void>;
       openExternal: (url: string) => Promise<void>;
       listSessions: () => Promise<RecordedSessionMeta[]>;
@@ -31,8 +94,18 @@ declare global {
       saveSession: (session: RecordedSession) => Promise<RecordedSessionMeta>;
       deleteSession: (id: string) => Promise<boolean>;
       getLiveSession: () => Promise<RecordedSession | null>;
+      getDashboardData: () => Promise<CareerDashboardData>;
+      addDashboardRace: (race: RaceRecord) => Promise<CareerDashboardData>;
+      deleteDashboardRace: (id: string) => Promise<CareerDashboardData>;
+      importDashboardRaces: (
+        races: RaceRecord[],
+        licensesPatch?: Partial<Record<LicenseCategory, Partial<LicenseProfile>>>,
+        driverInfo?: { driverName?: string; custId?: number }
+      ) => Promise<CareerDashboardData>;
+      resetDashboardData: () => Promise<CareerDashboardData>;
       onConfigUpdated: (cb: (config: AppConfig) => void) => () => void;
       onIRacingStatus: (cb: (connected: boolean) => void) => () => void;
+      onDashboardUpdated: (cb: (data: CareerDashboardData) => void) => () => void;
     };
   }
 }
@@ -88,12 +161,43 @@ export function useAppConfig(remoteConfig?: AppConfig | null) {
             [id]: {
               ...prev.widgets[id],
               ...patch,
+              visibility: patch.visibility
+                ? normalizeVisibilityRules(id, { ...prev.widgets[id].visibility, ...patch.visibility })
+                : prev.widgets[id].visibility,
               settings: patch.settings
                 ? { ...prev.widgets[id].settings, ...patch.settings }
                 : prev.widgets[id].settings,
             },
           },
         }));
+      }
+    },
+    []
+  );
+
+  const batchUpdateWidgets = useCallback(
+    async (patches: Partial<Record<WidgetId, Partial<WidgetInstanceConfig>>>) => {
+      if (window.apexAPI) {
+        const updated = await window.apexAPI.batchUpdateWidgets(patches);
+        setConfig(updated);
+      } else {
+        setConfig((prev) => {
+          const nextWidgets = { ...prev.widgets };
+          for (const [rawId, patch] of Object.entries(patches)) {
+            const id = rawId as WidgetId;
+            const cur = nextWidgets[id];
+            if (!cur || !patch) continue;
+            nextWidgets[id] = {
+              ...cur,
+              ...patch,
+              visibility: patch.visibility
+                ? normalizeVisibilityRules(id, { ...cur.visibility, ...patch.visibility })
+                : cur.visibility,
+              settings: patch.settings ? { ...cur.settings, ...patch.settings } : cur.settings,
+            };
+          }
+          return { ...prev, widgets: nextWidgets };
+        });
       }
     },
     []
@@ -192,6 +296,11 @@ export function useAppConfig(remoteConfig?: AppConfig | null) {
           nextWidgets[meta.id] = {
             ...defaults.widgets[meta.id],
             ...saved,
+            autoFitHeight:
+              typeof saved.autoFitHeight === 'boolean'
+                ? saved.autoFitHeight
+                : isAutoHeightWidget(meta.id),
+            visibility: normalizeVisibilityRules(meta.id, saved.visibility),
             settings: {
               ...defaults.widgets[meta.id].settings,
               ...(saved.settings ?? {}),
@@ -225,6 +334,7 @@ export function useAppConfig(remoteConfig?: AppConfig | null) {
     iracingConnected,
     updateSettings,
     updateWidget,
+    batchUpdateWidgets,
     applyProfile,
     saveProfile,
     deleteProfile,

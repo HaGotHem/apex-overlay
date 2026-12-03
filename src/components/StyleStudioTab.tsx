@@ -156,7 +156,7 @@ export const StyleStudioTab: React.FC<StyleStudioTabProps> = ({
         <div className="flex items-center justify-between">
           <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
-            Styles Pro (RaceLab · GO Fast · P1Doks)
+            Thèmes Pro
           </div>
           <span className="text-[10px] font-mono text-slate-500">{proThemes.length}</span>
         </div>
@@ -207,9 +207,9 @@ export const StyleStudioTab: React.FC<StyleStudioTabProps> = ({
             className="px-2 py-1.5 rounded bg-black/50 border border-white/10 text-slate-100 text-[11px]"
           >
             <option value="theme" className="bg-[#0b0e14]">Selon le thème actif</option>
-            <option value="raised-glass" className="bg-[#0b0e14]">Liquid Glass 100% Inset (GO Fast)</option>
-            <option value="bordered" className="bg-[#0b0e14]">Mat encadré fin (RaceLab Lumina)</option>
-            <option value="flat" className="bg-[#0b0e14]">Ardoise dense sans bordure (P1Doks)</option>
+            <option value="raised-glass" className="bg-[#0b0e14]">Verre fumé surélevé</option>
+            <option value="bordered" className="bg-[#0b0e14]">Mat encadré fin</option>
+            <option value="flat" className="bg-[#0b0e14]">Ardoise dense sans bordure</option>
             <option value="minimal" className="bg-[#0b0e14]">Minimal transparent (HUD VR)</option>
           </select>
         </label>
@@ -370,9 +370,9 @@ export const StyleStudioTab: React.FC<StyleStudioTabProps> = ({
             className="px-2 py-1.5 rounded bg-black/50 border border-white/10 text-slate-100 text-[11px]"
           >
             <option value="theme" className="bg-[#0b0e14]">Selon thème</option>
-            <option value="slanted-glow" className="bg-[#0b0e14]">Barre inclinée + lueur (RaceLab)</option>
-            <option value="vertical-bar" className="bg-[#0b0e14]">Barre verticale 3px (P1Doks)</option>
-            <option value="smoked-tab" className="bg-[#0b0e14]">Onglet verre fumé (GO Fast)</option>
+            <option value="slanted-glow" className="bg-[#0b0e14]">Barre inclinée + lueur</option>
+            <option value="vertical-bar" className="bg-[#0b0e14]">Barre verticale 3px</option>
+            <option value="smoked-tab" className="bg-[#0b0e14]">Onglet verre fumé</option>
             <option value="pill" className="bg-[#0b0e14]">Pastille ronde</option>
           </select>
         </label>
@@ -387,9 +387,9 @@ export const StyleStudioTab: React.FC<StyleStudioTabProps> = ({
             className="px-2 py-1.5 rounded bg-black/50 border border-white/10 text-slate-100 text-[11px]"
           >
             <option value="theme" className="bg-[#0b0e14]">Selon thème</option>
-            <option value="split-pill" className="bg-[#0b0e14]">SR 2 tons + iR blanc (RaceLab)</option>
-            <option value="solid-pill" className="bg-[#0b0e14]">SR plein + iR blanc (P1Doks)</option>
-            <option value="glass-chip" className="bg-[#0b0e14]">Puces verre fumé (GO Fast)</option>
+            <option value="split-pill" className="bg-[#0b0e14]">SR 2 tons + iR blanc</option>
+            <option value="solid-pill" className="bg-[#0b0e14]">SR plein + iR blanc</option>
+            <option value="glass-chip" className="bg-[#0b0e14]">Puces verre fumé</option>
             <option value="compact" className="bg-[#0b0e14]">Compact minimal</option>
           </select>
         </label>
@@ -404,9 +404,9 @@ export const StyleStudioTab: React.FC<StyleStudioTabProps> = ({
             className="px-2 py-1.5 rounded bg-black/50 border border-white/10 text-slate-100 text-[11px]"
           >
             <option value="theme" className="bg-[#0b0e14]">Selon thème</option>
-            <option value="gold-tint" className="bg-[#0b0e14]">Teinte or olive (RaceLab)</option>
-            <option value="accent-gradient" className="bg-[#0b0e14]">Dégradé horizontal accent (P1Doks)</option>
-            <option value="emerald-glass" className="bg-[#0b0e14]">Verre émeraude bordé (GO Fast)</option>
+            <option value="gold-tint" className="bg-[#0b0e14]">Teinte or olive</option>
+            <option value="accent-gradient" className="bg-[#0b0e14]">Dégradé horizontal accent</option>
+            <option value="emerald-glass" className="bg-[#0b0e14]">Verre émeraude bordé</option>
             <option value="accent-tint" className="bg-[#0b0e14]">Aplat teinté simple</option>
           </select>
         </label>
@@ -525,7 +525,7 @@ export const StyleStudioTab: React.FC<StyleStudioTabProps> = ({
         <div className="space-y-1.5">
           <label className="flex flex-col gap-1 text-xs">
             <span className="text-slate-400 flex items-center gap-1">
-              <Eye className="w-3 h-3" /> Palette daltonisme (GO Fast)
+              <Eye className="w-3 h-3" /> Palette daltonisme
             </span>
             <select
               value={s.colorblindMode ?? 'none'}
@@ -568,7 +568,7 @@ export const StyleStudioTab: React.FC<StyleStudioTabProps> = ({
 
         <label className="flex items-center justify-between text-xs cursor-pointer">
           <div>
-            <div className="text-slate-200">Mode Performance VR / FPS+ (P1Doks)</div>
+            <div className="text-slate-200">Mode Performance VR / FPS+</div>
             <div className="text-[10px] text-slate-500">Coupe le flou, ombres et animations GPU</div>
           </div>
           <input
@@ -587,6 +587,19 @@ export const StyleStudioTab: React.FC<StyleStudioTabProps> = ({
             checked={s.blurEnabled && !s.lowPerformanceMode}
             onChange={(e) => updateSettings({ blurEnabled: e.target.checked })}
             className="accent-cyan-400 w-4 h-4 disabled:opacity-40"
+          />
+        </label>
+
+        <label className="flex items-center justify-between text-xs cursor-pointer">
+          <div>
+            <div className="text-slate-200">Masquer automatiquement quand iRacing est fermé</div>
+            <div className="text-[10px] text-slate-500">En mode Live, cache les overlays hors connexion</div>
+          </div>
+          <input
+            type="checkbox"
+            checked={s.autoHideWhenDisconnected !== false}
+            onChange={(e) => updateSettings({ autoHideWhenDisconnected: e.target.checked })}
+            className="accent-cyan-400 w-4 h-4 shrink-0"
           />
         </label>
 

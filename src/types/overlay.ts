@@ -1,5 +1,6 @@
 export type ThemeId =
-  // Nouveaux styles Pro (inspirés RaceLab Lumina, GO Fast Liquid Glass, P1Doks)
+  | 'oled-pro'
+  // Styles Pro haute lisibilité
   | 'lumina-broadcast'
   | 'liquid-glass'
   | 'p1-engineering'
@@ -14,6 +15,47 @@ export type ThemeId =
   | 'cyber-neon'
   | 'minimal-transparent'
   | 'high-contrast-day';
+
+export type VisibilityTrigger =
+  | 'always'
+  | 'car-nearby'
+  | 'flag-active'
+  | 'pit-active'
+  | 'damage-active'
+  | 'in-garage-only'
+  | 'speed-moving';
+
+export interface WidgetVisibilityRules {
+  sessions: {
+    practice: boolean;
+    qualify: boolean;
+    race: boolean;
+  };
+  inCar: boolean;
+  inPitLane: boolean;
+  inGarage: boolean;
+  inReplay: boolean;
+  trigger: VisibilityTrigger;
+  fadeDurationMs: number;
+}
+
+export type WidgetSizingMode = 'fixed-aspect' | 'auto-height' | 'free';
+
+export interface WidgetSizingMeta {
+  mode: WidgetSizingMode;
+  minWidth: number;
+  maxWidth: number;
+  minHeight: number;
+  maxHeight: number;
+  aspectRatio?: number;
+}
+
+export interface DisplayInfo {
+  id: number;
+  label: string;
+  bounds: { x: number; y: number; width: number; height: number };
+  isPrimary: boolean;
+}
 
 export type SurfaceStyle = 'raised-glass' | 'bordered' | 'flat' | 'minimal';
 export type ClassBarStyle = 'slanted-glow' | 'vertical-bar' | 'smoked-tab' | 'pill';
@@ -53,6 +95,7 @@ export type WidgetId =
   | 'pit-stall-assist'
   | 'tyres'
   | 'track-conditions'
+  | 'rain-radar'
   // Pilotage
   | 'speed-gear-rpm'
   | 'race-dashboard'
@@ -63,6 +106,7 @@ export type WidgetId =
   | 'race-card'
   | 'custom-readout'
   | 'bottoming-detector'
+  | 'electronics-hud'
   // Environnement
   | 'radar'
   | 'side-bars'
@@ -98,10 +142,63 @@ export interface ColumnChoiceDef {
 export type WidgetOptionDef =
   | { key: string; label: string; type: 'boolean'; hint?: string }
   | { key: string; label: string; type: 'number'; min: number; max: number; step?: number; unit?: string }
-  | { key: string; label: string; type: 'select'; options: Array<{ value: string; label: string }> }
+  | {
+      key: string;
+      label: string;
+      type: 'select';
+      options: Array<{ value: string; label: string }>;
+      previewType?: 'wheel' | 'bar-style' | 'radar-style';
+    }
   | { key: string; label: string; type: 'text'; placeholder?: string; hint?: string }
   | { key: string; label: string; type: 'color' }
   | { key: string; label: string; type: 'columns'; choices: ColumnChoiceDef[]; hint?: string };
+
+export type HotkeyActionId =
+  | 'toggleLock'
+  | 'toggleVisibility'
+  | 'profile1'
+  | 'profile2'
+  | 'profile3'
+  | 'profile4'
+  | 'profile5'
+  | 'cycleDashLeft'
+  | 'cycleDashRight'
+  | 'applyAutoFuel';
+
+export type HotkeyBindings = Record<HotkeyActionId, string>;
+
+export interface GamepadButtonBinding {
+  gamepadId: string;
+  buttonIndex: number;
+  label?: string;
+}
+
+export type GamepadBindings = Partial<Record<HotkeyActionId, GamepadButtonBinding>>;
+
+export interface AutoFuelSettings {
+  enabled: boolean;
+  autoApplyInPits: boolean;
+  safetyLaps: number;
+  tyrePolicy: 'keep' | 'all' | 'none';
+  windshieldTearoff: boolean;
+  fastRepair: boolean;
+}
+
+export type PitCommandPayload =
+  | { action: 'fuel'; liters: number }
+  | { action: 'clear' }
+  | { action: 'clear_fuel' }
+  | { action: 'clear_tyres' }
+  | { action: 'tyres_all' }
+  | { action: 'windshield' }
+  | { action: 'fast_repair' }
+  | {
+      action: 'auto_fuel_bundle';
+      liters: number;
+      tyrePolicy: 'keep' | 'all' | 'none';
+      windshieldTearoff: boolean;
+      fastRepair: boolean;
+    };
 
 export interface WidgetInstanceConfig {
   enabled: boolean;
@@ -121,6 +218,8 @@ export interface WidgetInstanceConfig {
   compact: boolean;
   fontScale: number; // 0.8 .. 1.4
   showWhenOffTrack: boolean;
+  autoFitHeight: boolean;
+  visibility: WidgetVisibilityRules;
   settings: Record<string, string | number | boolean>;
 }
 
@@ -147,6 +246,8 @@ export interface AppSettings {
   colorblindMode: ColorblindMode;
   lowPerformanceMode: boolean;
   hideWhenNotDriving: boolean;
+  autoHideWhenDisconnected: boolean;
+  targetDisplayId: number | null;
   showHeaders: boolean;
   showFooters: boolean;
   blurEnabled: boolean;
@@ -162,6 +263,10 @@ export interface AppSettings {
   streamSessionIR: number;
   garageCoverTitle: string;
   garageCoverSubtitle: string;
+  hotkeys: HotkeyBindings;
+  gamepadBindings: GamepadBindings;
+  autoFuel: AutoFuelSettings;
+  lanCompanionEnabled: boolean;
 }
 
 export interface LayoutProfile {
@@ -188,6 +293,8 @@ export interface WidgetMeta {
   description: string;
   defaultBounds: { x: number; y: number; width: number; height: number };
   defaultEnabled?: boolean;
+  sizing?: WidgetSizingMeta;
+  defaultVisibility?: Partial<WidgetVisibilityRules>;
   defaultSettings?: Record<string, string | number | boolean>;
   optionSchema: WidgetOptionDef[];
 }

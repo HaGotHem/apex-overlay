@@ -3,6 +3,40 @@ import { hexToRgba, type ResolvedTheme } from '../../registry/themes';
 import type { ClassBarStyle } from '../../types/overlay';
 import type { FlagType } from '../../types/telemetry';
 import { formatIRating, getLicenseColor } from '../../utils/format';
+import formulaFsrWheel from '../../assets/wheels/formula-fsr.png';
+import gt3GsWheel from '../../assets/wheels/gt3-gs.png';
+import gt3KsWheel from '../../assets/wheels/gt3-ks.png';
+import essenzaScv12Wheel from '../../assets/wheels/essenza-scv12.png';
+import visionGsWheel from '../../assets/wheels/vision-gs.png';
+import gtRoundRsWheel from '../../assets/wheels/gt-round-rs.png';
+import mustangGtdWheel from '../../assets/wheels/mustang-gtd.png';
+
+export type SteeringWheelStyle =
+  | 'formula'
+  | 'gt3'
+  | 'gt3-ks'
+  | 'lamborghini'
+  | 'prototype'
+  | 'gt'
+  | 'mustang-gtd';
+
+const WHEEL_ASSETS: Record<SteeringWheelStyle, { src: string; label: string }> = {
+  formula: { src: formulaFsrWheel, label: 'Formula (MOZA FSR)' },
+  gt3: { src: gt3GsWheel, label: 'GT3 Forged Carbon (MOZA GS)' },
+  'gt3-ks': { src: gt3KsWheel, label: 'GT3 Butterfly (MOZA KS)' },
+  lamborghini: { src: essenzaScv12Wheel, label: 'Lamborghini Essenza SCV12' },
+  prototype: { src: visionGsWheel, label: 'Prototype (Vision GS)' },
+  gt: { src: gtRoundRsWheel, label: 'GT Rond (MOZA RS V2)' },
+  'mustang-gtd': { src: mustangGtdWheel, label: 'GT D-Shape (Mustang GTD)' },
+};
+
+export function normalizeWheelStyle(
+  value: unknown,
+  fallback: SteeringWheelStyle = 'formula'
+): SteeringWheelStyle {
+  const key = String(value ?? '');
+  return key in WHEEL_ASSETS ? (key as SteeringWheelStyle) : fallback;
+}
 
 export function parseLicenseParts(licenseLevel: string): { letter: string; sr: string } {
   const trimmed = (licenseLevel || 'R 2.50').trim();
@@ -304,67 +338,36 @@ export const IRatingBadge: React.FC<{
 
 export const SteeringWheelSvg: React.FC<{
   angleDeg: number;
-  style: 'gt' | 'formula';
-  accentColor: string;
+  style: SteeringWheelStyle;
+  accentColor?: string;
   rpmRatio?: number;
-  size?: number;
-}> = ({ angleDeg, style, accentColor, rpmRatio = 0.5, size = 56 }) => {
-  if (style === 'formula') {
-    const activeLeds = Math.max(0, Math.min(5, Math.round(rpmRatio * 5)));
-    const ledColors = ['#22c55e', '#22c55e', '#eab308', '#ef4444', '#a855f7'];
-    return (
-      <svg width={size} height={size} viewBox="0 0 64 64" className="overflow-visible shrink-0">
-        <g transform={`rotate(${-angleDeg} 32 32)`}>
-          {/* Butterfly GT / Formula body */}
-          <path
-            d="M12 20 C12 14, 18 12, 24 14 L40 14 C46 12, 52 14, 52 20 L55 32 C56 39, 52 49, 46 49 C42 49, 40 44, 38 41 L26 41 C24 44, 22 49, 18 49 C12 49, 8 39, 9 32 Z"
-            fill="#1e2430"
-            stroke="#64748b"
-            strokeWidth="2.2"
-          />
-          {/* Left & Right alcantara grips */}
-          <path d="M12 21 C8.5 29, 9.5 41, 15 47" fill="none" stroke="#0b0e14" strokeWidth="5.2" strokeLinecap="round" />
-          <path d="M52 21 C55.5 29, 54.5 41, 49 47" fill="none" stroke="#0b0e14" strokeWidth="5.2" strokeLinecap="round" />
-          {/* Top center stripe */}
-          <rect x="29.5" y="12.5" width="5" height="3" rx="1" fill={accentColor} />
-          {/* Shift LEDs */}
-          {ledColors.map((col, idx) => (
-            <circle
-              key={idx}
-              cx={22 + idx * 5}
-              cy={19.5}
-              r={1.6}
-              fill={idx < activeLeds ? col : '#334155'}
-            />
-          ))}
-          {/* Center telemetry screen */}
-          <rect x="24" y="23.5" width="16" height="9" rx="1.8" fill="#090c12" stroke="#475569" strokeWidth="0.9" />
-          <line x1="27" y1="28" x2="37" y2="28" stroke={accentColor} strokeWidth="1.4" strokeLinecap="round" />
-          {/* Rotary dials */}
-          <circle cx="20" cy="34" r="2.6" fill="#38bdf8" />
-          <circle cx="32" cy="36.5" r="2.6" fill="#facc15" />
-          <circle cx="44" cy="34" r="2.6" fill="#ef4444" />
-        </g>
-      </svg>
-    );
-  }
+  size?: number | string;
+  className?: string;
+}> = ({ angleDeg, style, size = 56, className = '' }) => {
+  const asset = WHEEL_ASSETS[style] ?? WHEEL_ASSETS.formula;
+  const dimensionStyle =
+    typeof size === 'number'
+      ? { width: `${size}px`, height: `${size}px` }
+      : { width: size, height: size };
 
-  // Classic RaceLab round silver wheel with red 12-o'clock band
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" className="overflow-visible shrink-0">
-      <g transform={`rotate(${-angleDeg} 32 32)`}>
-        <circle cx="32" cy="32" r="25" fill="none" stroke="#2d333d" strokeWidth="7.5" />
-        <circle cx="32" cy="32" r="25" fill="none" stroke="#9ca3af" strokeWidth="5" />
-        <circle cx="32" cy="32" r="25" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="1.2" />
-        {/* Red top marker */}
-        <line x1="32" y1="3.5" x2="32" y2="11" stroke="#ef4444" strokeWidth="4.5" strokeLinecap="round" />
-        {/* 3 spokes */}
-        <line x1="11" y1="32" x2="53" y2="32" stroke="#64748b" strokeWidth="4.2" strokeLinecap="round" />
-        <line x1="32" y1="32" x2="32" y2="54" stroke="#64748b" strokeWidth="4.5" strokeLinecap="round" />
-        <circle cx="32" cy="32" r="6.5" fill="#181a1f" stroke="#94a3b8" strokeWidth="1.8" />
-        <circle cx="32" cy="32" r="2.2" fill={accentColor} />
-      </g>
-    </svg>
+    <div
+      className={`relative flex items-center justify-center shrink-0 select-none ${className}`}
+      style={dimensionStyle}
+    >
+      <img
+        src={asset.src}
+        alt={asset.label}
+        draggable={false}
+        className="w-full h-full object-contain pointer-events-none select-none"
+        style={{
+          transform: `rotate(${-angleDeg}deg)`,
+          transformOrigin: 'center center',
+          filter: 'drop-shadow(0 2px 5px rgba(0,0,0,0.65))',
+          willChange: 'transform',
+        }}
+      />
+    </div>
   );
 };
 

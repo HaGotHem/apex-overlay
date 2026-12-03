@@ -13,6 +13,7 @@ interface OverlayCardProps {
   className?: string;
   noPadding?: boolean;
   frameless?: boolean;
+  autoHeight?: boolean;
   children: React.ReactNode;
 }
 
@@ -28,6 +29,7 @@ export const OverlayCard: React.FC<OverlayCardProps> = ({
   className = '',
   noPadding = false,
   frameless = false,
+  autoHeight = false,
   children,
 }) => {
   const theme = useWidgetTheme();
@@ -49,8 +51,8 @@ export const OverlayCard: React.FC<OverlayCardProps> = ({
     : theme.density === 'compact'
     ? 'p-1.5'
     : theme.density === 'relaxed'
-    ? 'p-3'
-    : 'p-2.5';
+    ? 'p-2.5'
+    : 'p-2';
 
   const cssVars: React.CSSProperties = {
     ['--ov-accent' as string]: barColor,
@@ -88,9 +90,10 @@ export const OverlayCard: React.FC<OverlayCardProps> = ({
   }
 
   const effectiveBorderWidth = alertColor ? Math.max(1, theme.borderWidth) : theme.borderWidth;
-  const effectiveBorderColor = alertColor ? `${alertColor}aa` : theme.borderColor;
+  const effectiveBorderColor = alertColor ? `${alertColor}88` : theme.borderColor;
   const showHeaderArea = theme.showHeader && (Boolean(headerContent) || Boolean(title));
   const showFooterArea = theme.showFooter && Boolean(footer);
+  const heightCls = autoHeight ? 'h-auto' : 'h-full';
 
   return (
     <div
@@ -100,7 +103,7 @@ export const OverlayCard: React.FC<OverlayCardProps> = ({
       data-colorblind={theme.colorblindMode}
       data-low-perf={theme.lowPerformanceMode ? 'true' : 'false'}
       data-density={theme.density}
-      className={`w-full h-full flex flex-col overflow-hidden transition-colors ${cardTextClass} ${className}`}
+      className={`w-full ${heightCls} flex flex-col overflow-hidden transition-colors ${cardTextClass} ${className}`}
       style={{
         ...cssVars,
         backgroundColor: `rgba(${theme.bgRgb}, ${finalOpacity})`,
@@ -110,27 +113,25 @@ export const OverlayCard: React.FC<OverlayCardProps> = ({
         borderColor: effectiveBorderColor,
         borderRadius: `${theme.borderRadius}px`,
         boxShadow: theme.shadow,
-        backdropFilter: theme.blurEnabled ? 'blur(12px)' : 'none',
-        WebkitBackdropFilter: theme.blurEnabled ? 'blur(12px)' : 'none',
+        backdropFilter: theme.blurEnabled ? 'blur(10px)' : 'none',
+        WebkitBackdropFilter: theme.blurEnabled ? 'blur(10px)' : 'none',
         fontFamily: theme.fontFamilyCss,
         fontSize: `${theme.fontScale * 100}%`,
       }}
     >
       {topStripeColor && (
         <div
-          className="h-[3px] w-full shrink-0"
+          className="h-[2.5px] w-full shrink-0"
           style={{ backgroundColor: topStripeColor }}
         />
       )}
 
       {showHeaderArea && (
         <div
-          className={`flex items-center justify-between px-2.5 ${
-            theme.density === 'compact' ? 'py-1' : 'py-1.5'
-          } border-b shrink-0`}
+          className="flex items-center justify-between px-2.5 py-1 min-h-[22px] max-h-[24px] border-b shrink-0"
           style={{
             backgroundColor: theme.headerBg,
-            borderColor: theme.mode === 'light' ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.07)',
+            borderColor: theme.mode === 'light' ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.06)',
           }}
         >
           {headerContent ? (
@@ -139,10 +140,10 @@ export const OverlayCard: React.FC<OverlayCardProps> = ({
             </div>
           ) : (
             <>
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0">
                 {theme.classBarStyle === 'slanted-glow' ? (
                   <span
-                    className="w-1 h-3.5 shrink-0 rounded-[1px]"
+                    className="w-[3.5px] h-3 shrink-0 rounded-[1px]"
                     style={{
                       backgroundColor: barColor,
                       transform: 'skewX(-16deg)',
@@ -150,12 +151,12 @@ export const OverlayCard: React.FC<OverlayCardProps> = ({
                   />
                 ) : (
                   <span
-                    className="w-1.5 h-3.5 rounded-full shrink-0"
+                    className="w-[3px] h-3 rounded-[1px] shrink-0"
                     style={{ backgroundColor: barColor }}
                   />
                 )}
                 <span
-                  className={`text-[11px] font-bold uppercase tracking-wider truncate ${titleTextClass}`}
+                  className={`text-[10.5px] font-bold uppercase tracking-wider truncate ${titleTextClass}`}
                 >
                   {title}
                 </span>
@@ -166,16 +167,14 @@ export const OverlayCard: React.FC<OverlayCardProps> = ({
         </div>
       )}
 
-      <div className={`flex-1 min-h-0 ${padClass}`}>{children}</div>
+      <div className={`${autoHeight ? '' : 'flex-1 min-h-0'} ${padClass}`}>{children}</div>
 
       {showFooterArea && (
         <div
-          className={`flex items-center justify-between px-2.5 ${
-            theme.density === 'compact' ? 'py-1' : 'py-1.5'
-          } border-t shrink-0`}
+          className="flex items-center justify-between px-2.5 py-1 border-t shrink-0"
           style={{
             backgroundColor: theme.footerBg,
-            borderColor: theme.mode === 'light' ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.07)',
+            borderColor: theme.mode === 'light' ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.06)',
           }}
         >
           {footer}

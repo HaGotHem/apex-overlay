@@ -1,13 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app } from 'electron';
-import type { AppConfig, LayoutProfile, WidgetId } from '../src/types/overlay';
+import type {
+  AppConfig,
+  LayoutProfile,
+  WidgetId,
+  WidgetInstanceConfig,
+} from '../src/types/overlay';
 import {
   applyProfileToConfig,
   BUILTIN_PROFILES,
   snapshotCurrentProfile,
 } from '../src/registry/profiles';
 import { createDefaultConfig, WIDGET_REGISTRY } from '../src/registry/widgets';
+import { isAutoHeightWidget } from '../src/utils/layoutEngine';
+import { normalizeVisibilityRules } from '../src/utils/visibilityEngine';
 
 function mergeIncomingConfig(raw: Partial<AppConfig>): AppConfig {
   const defaults = createDefaultConfig();
@@ -27,7 +34,22 @@ function mergeIncomingConfig(raw: Partial<AppConfig>): AppConfig {
   const merged: AppConfig = {
     activeProfileId,
     profiles: mergedProfiles,
-    settings: { ...defaults.settings, ...(raw.settings ?? {}) },
+    settings: {
+      ...defaults.settings,
+      ...(raw.settings ?? {}),
+      hotkeys: {
+        ...defaults.settings.hotkeys,
+        ...(raw.settings?.hotkeys ?? {}),
+      },
+      gamepadBindings: {
+        ...defaults.settings.gamepadBindings,
+        ...(raw.settings?.gamepadBindings ?? {}),
+      },
+      autoFuel: {
+        ...defaults.settings.autoFuel,
+        ...(raw.settings?.autoFuel ?? {}),
+      },
+    },
     widgets: { ...defaults.widgets },
   };
   for (const meta of WIDGET_REGISTRY) {
@@ -36,6 +58,11 @@ function mergeIncomingConfig(raw: Partial<AppConfig>): AppConfig {
       merged.widgets[meta.id] = {
         ...defaults.widgets[meta.id],
         ...saved,
+        autoFitHeight:
+          typeof saved.autoFitHeight === 'boolean'
+            ? saved.autoFitHeight
+            : isAutoHeightWidget(meta.id),
+        visibility: normalizeVisibilityRules(meta.id, saved.visibility),
         settings: {
           ...defaults.widgets[meta.id].settings,
           ...(saved.settings ?? {}),
@@ -106,9 +133,37 @@ export class ConfigStore {
         [id]: {
           ...cur,
           ...patch,
+          visibility: patch.visibility
+            ? normalizeVisibilityRules(id, { ...cur.visibility, ...patch.visibility })
+            : cur.visibility,
           settings: patch.settings ? { ...cur.settings, ...patch.settings } : cur.settings,
         },
       },
+    };
+    this.save();
+    return this.config;
+  }
+
+  public batchUpdateWidgets(
+    patches: Partial<Record<WidgetId, Partial<WidgetInstanceConfig>>>
+  ): AppConfig {
+    const nextWidgets = { ...this.config.widgets };
+    for (const [rawId, patch] of Object.entries(patches)) {
+      const id = rawId as WidgetId;
+      const cur = nextWidgets[id];
+      if (!cur || !patch) continue;
+      nextWidgets[id] = {
+        ...cur,
+        ...patch,
+        visibility: patch.visibility
+          ? normalizeVisibilityRules(id, { ...cur.visibility, ...patch.visibility })
+          : cur.visibility,
+        settings: patch.settings ? { ...cur.settings, ...patch.settings } : cur.settings,
+      };
+    }
+    this.config = {
+      ...this.config,
+      widgets: nextWidgets,
     };
     this.save();
     return this.config;
