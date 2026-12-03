@@ -190,6 +190,10 @@ export interface TelemetryState {
     tc2Level: number;
     absLevel: number;
     engineMap: number;
+    brakeMigration?: number | null;
+    diffPreload?: number | null;
+    arbFront?: number | null;
+    arbRear?: number | null;
 
     // G-Forces
     latG: number;

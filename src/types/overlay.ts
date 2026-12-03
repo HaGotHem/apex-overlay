@@ -107,6 +107,7 @@ export type WidgetId =
   | 'custom-readout'
   | 'bottoming-detector'
   | 'electronics-hud'
+  | 'wheel-mapper-hud'
   // Environnement
   | 'radar'
   | 'side-bars'

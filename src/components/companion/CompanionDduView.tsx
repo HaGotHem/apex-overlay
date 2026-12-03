@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useTelemetry } from '../../hooks/useTelemetry';
+import { DASH_PAGE_LIST } from '../../registry/deviceMapperPresets';
+import { hexToRgba } from '../../registry/themes';
 import { WidgetRenderer } from '../WidgetRenderer';
 
 interface CompanionDduViewProps {
@@ -20,11 +22,12 @@ interface CompanionDduViewProps {
 }
 
 export const CompanionDduView: React.FC<CompanionDduViewProps> = ({ port }) => {
-  const { telemetry, inputHistory, wsConnected, remoteConfig, sendWsMessage } = useTelemetry({
-    port,
-    maxFps: 60,
-    trackInputs: false,
-  });
+  const { telemetry, inputHistory, wsConnected, remoteConfig, mapperState, sendWsMessage } =
+    useTelemetry({
+      port,
+      maxFps: 60,
+      trackInputs: false,
+    });
   const { config } = useAppConfig(remoteConfig);
   const [feedback, setFeedback] = useState<string>('');
   const [wakeLocked, setWakeLocked] = useState(false);
@@ -70,6 +73,7 @@ export const CompanionDduView: React.FC<CompanionDduViewProps> = ({ port }) => {
   };
 
   const dashCfg = config.widgets['race-dashboard'];
+  const activeDashPage = String(dashCfg.settings.dashPage ?? mapperState?.activeDashPage ?? 'race');
 
   return (
     <div className="w-screen h-screen bg-[#050608] text-slate-100 flex flex-col overflow-hidden select-none">
@@ -88,6 +92,18 @@ export const CompanionDduView: React.FC<CompanionDduViewProps> = ({ port }) => {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {mapperState?.enabled && (
+            <span
+              className="px-1.5 py-0.5 rounded text-[10px] font-black tracking-wide"
+              style={{
+                backgroundColor: hexToRgba(mapperState.activeProfileColor || '#ef4444', 0.2),
+                border: `1px solid ${hexToRgba(mapperState.activeProfileColor || '#ef4444', 0.5)}`,
+                color: mapperState.activeProfileColor || '#ef4444',
+              }}
+            >
+              P{mapperState.activeProfilePosition} · {mapperState.activeProfileShort}
+            </span>
+          )}
           {feedback && (
             <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold">
               {feedback}
@@ -131,6 +147,7 @@ export const CompanionDduView: React.FC<CompanionDduViewProps> = ({ port }) => {
                 opacity: 1,
                 headerMode: 'hide',
               }}
+              mapperState={mapperState}
             />
           </div>
         ) : (
@@ -139,6 +156,28 @@ export const CompanionDduView: React.FC<CompanionDduViewProps> = ({ port }) => {
             <div className="text-xs font-mono">Connexion au PC ApexOverlay (port {port})...</div>
           </div>
         )}
+      </div>
+
+      {/* Touch Dash Page Switcher */}
+      <div className="px-2.5 pt-1.5 pb-1 bg-[#0a0c10] border-t border-white/10 grid grid-cols-6 gap-1 shrink-0">
+        {DASH_PAGE_LIST.map((pg) => {
+          const isActive = activeDashPage === pg.id;
+          return (
+            <button
+              key={pg.id}
+              type="button"
+              onClick={() => triggerAction('mapper_dash_page', { page: pg.id }, `Dash : ${pg.label}`)}
+              className="py-1 rounded text-[10px] font-black tracking-wider border transition-colors"
+              style={{
+                backgroundColor: isActive ? hexToRgba(pg.color, 0.24) : 'rgba(255,255,255,0.04)',
+                borderColor: isActive ? hexToRgba(pg.color, 0.7) : 'rgba(255,255,255,0.08)',
+                color: isActive ? pg.color : '#94a3b8',
+              }}
+            >
+              {pg.shortLabel}
+            </button>
+          );
+        })}
       </div>
 
       {/* Touch Quick-Action Pit & MFM Control Bar */}

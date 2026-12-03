@@ -1,7 +1,14 @@
 import React from 'react';
 import { OverlayCard } from '../../components/OverlayCard';
 import { useWidgetTheme } from '../../context/ThemeContext';
+import {
+  createDefaultMozaGsV2pConfig,
+  DASH_PAGE_LIST,
+  DASH_PAGE_MAP,
+  formatActionSummary,
+} from '../../registry/deviceMapperPresets';
 import { hexToRgba, type ResolvedTheme } from '../../registry/themes';
+import type { DashPageId } from '../../types/deviceMapper';
 import type { TyreCorner } from '../../types/telemetry';
 import {
   formatClock,
@@ -86,12 +93,21 @@ const MiniTyreCell: React.FC<{
   );
 };
 
-export const RaceDashboardWidget: React.FC<WidgetProps> = ({ telemetry, config, widgetConfig }) => {
+export const RaceDashboardWidget: React.FC<WidgetProps> = ({
+  telemetry,
+  config,
+  widgetConfig,
+  mapperState,
+}) => {
   const theme = useWidgetTheme();
   const p = telemetry.player;
   const sess = telemetry.session;
   const units = config.settings.units;
   const s = widgetConfig.settings;
+
+  const rawPage = String(s.dashPage ?? mapperState?.activeDashPage ?? 'race');
+  const dashPage: DashPageId = rawPage in DASH_PAGE_MAP ? (rawPage as DashPageId) : 'race';
+  const dashMeta = DASH_PAGE_MAP[dashPage];
 
   const leftModule = String(s.leftModule ?? 'timing') as MfmKind;
   const rightModule = String(s.rightModule ?? 'fuel') as MfmKind;
@@ -430,6 +446,356 @@ export const RaceDashboardWidget: React.FC<WidgetProps> = ({ telemetry, config, 
     });
   }
 
+  const renderDetailedTyreCard = (label: string, tyreData: TyreCorner) => {
+    const avg = (tyreData.tempL + tyreData.tempM + tyreData.tempR) / 3;
+    return (
+      <div className="bg-[#101216] rounded-[4px] border border-white/[0.06] p-2 flex flex-col justify-between ov-num">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-black text-white">{label}</span>
+          <span
+            className="px-1.5 py-[1px] rounded text-[9.5px] font-black"
+            style={{
+              backgroundColor: hexToRgba(getWearColor(tyreData.wear), 0.18),
+              color: getWearColor(tyreData.wear),
+            }}
+          >
+            {Math.round(tyreData.wear)}%
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-1 my-1">
+          {[
+            { tag: 'I', val: tyreData.tempL },
+            { tag: 'M', val: tyreData.tempM },
+            { tag: 'O', val: tyreData.tempR },
+          ].map((z) => (
+            <div key={z.tag} className="bg-[#15181e] rounded-[3px] p-1 text-center border border-white/[0.04]">
+              <div
+                className="h-1.5 w-full rounded-[1px] mb-1"
+                style={{ backgroundColor: getTempColor(z.val) }}
+              />
+              <div className="text-[10px] font-bold text-slate-100 leading-none">
+                {formatTemp(z.val, units)}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center justify-between text-[10px] text-slate-300 pt-1 border-t border-white/[0.06]">
+          <span>
+            Moy <strong className="text-white">{formatTemp(avg, units)}</strong>
+          </span>
+          <span className="text-cyan-300 font-bold">
+            {formatPressure(tyreData.pressureKpa, units)}
+          </span>
+        </div>
+      </div>
+    );
+  };
+
+  const renderCompactCenterCore = () => (
+    <div
+      className="h-full rounded-[4px] border p-1.5 flex flex-col justify-between ov-num"
+      style={{
+        backgroundColor: inPitDisplay ? (pitOverspeed ? '#3b0d12' : '#0f1612') : '#101216',
+        borderColor: inPitDisplay
+          ? pitOverspeed
+            ? '#ef4444'
+            : '#22c55e'
+          : 'rgba(255,255,255,0.06)',
+      }}
+    >
+      <div
+        className="w-full py-[3px] rounded-[3px] text-center text-xs font-black leading-none"
+        style={{
+          backgroundColor: inPitDisplay ? (pitOverspeed ? '#ef4444' : '#22c55e') : deltaColor,
+          color: '#050507',
+        }}
+      >
+        {inPitDisplay ? (pitOverspeed ? 'PIT OVERSPEED' : 'PIT LIMITER') : formatDelta(delta)}
+      </div>
+
+      <div className="flex-1 flex flex-col items-center justify-center">
+        <div
+          className="text-[54px] font-black leading-none select-none"
+          style={{ color: shiftNow ? '#38bdf8' : '#ffffff' }}
+        >
+          {formatGear(p.gear)}
+        </div>
+      </div>
+
+      <div className="pt-1 border-t border-white/[0.08] flex items-baseline justify-between px-1">
+        <span className="text-base font-black text-white leading-none">
+          {speed.value} <span className="text-[8px] text-slate-400">{speed.unit}</span>
+        </span>
+        <span className="text-[9.5px] font-bold text-slate-400">
+          BB {p.brakeBias.toFixed(1)}%
+        </span>
+      </div>
+    </div>
+  );
+
+  const renderSpecializedPage = () => {
+    if (dashPage === 'qualify') {
+      const lastRecorded = telemetry.lapHistory[telemetry.lapHistory.length - 1];
+      return (
+        <div className="flex-1 min-h-0 flex flex-col gap-[3px]">
+          {/* Giant Delta Header Bar */}
+          <div className="bg-[#101216] rounded-[4px] border border-white/[0.06] px-2.5 py-1.5 flex items-center gap-3 shrink-0 ov-num">
+            <div
+              className="px-3 py-1 rounded-[4px] text-lg font-black leading-none min-w-[104px] text-center"
+              style={{ backgroundColor: deltaColor, color: '#050507' }}
+            >
+              {formatDelta(delta)}
+            </div>
+            <div className="flex-1 space-y-1">
+              <div className="relative h-2.5 w-full rounded-full bg-black/70 overflow-hidden border border-white/[0.06]">
+                <div className="absolute left-1/2 top-0 bottom-0 w-[2px] bg-white/80 z-10" />
+                <div
+                  className="absolute top-0 bottom-0"
+                  style={{
+                    left: isFaster ? `${50 - deltaBarPct}%` : '50%',
+                    width: `${deltaBarPct}%`,
+                    backgroundColor: deltaColor,
+                  }}
+                />
+              </div>
+              <div className="flex justify-between text-[9px] text-slate-400">
+                <span>EST {formatLapTime(estLap)}</span>
+                <span>OPT {formatLapTime(p.lapBestTime + p.lapDeltaOptimal)}</span>
+                <span>FUEL {p.fuelLapsRemain.toFixed(1)}T</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0 grid grid-cols-[1fr_168px_1fr] gap-[3px]">
+            <div className="bg-[#101216] rounded-[4px] border border-white/[0.06] p-2 flex flex-col justify-between ov-num">
+              <div className="text-[8.5px] font-bold uppercase tracking-wider text-slate-500">
+                Chronos &amp; Secteurs
+              </div>
+              <div className="space-y-1">
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-slate-400">COURANT</span>
+                  <span className="font-black text-white">{formatLapTime(p.lapCurrentTime)}</span>
+                </div>
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-slate-400">DERNIER</span>
+                  <span className="font-bold text-slate-200">{formatLapTime(p.lapLastTime)}</span>
+                </div>
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-slate-400">MEILLEUR</span>
+                  <span
+                    className="font-black"
+                    style={{ color: isSessionBest ? theme.palette.fastest : theme.palette.deltaGood }}
+                  >
+                    {formatLapTime(p.lapBestTime)}
+                  </span>
+                </div>
+              </div>
+              <div className="pt-1 border-t border-white/[0.06] flex justify-between text-[9.5px] text-slate-400">
+                {(lastRecorded?.sectors ?? [0, 0, 0]).slice(0, 3).map((sec, idx) => (
+                  <span key={idx}>
+                    S{idx + 1} <strong className="text-slate-200">{sec > 0 ? sec.toFixed(2) : '--'}</strong>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {renderCompactCenterCore()}
+
+            {renderMfmModule('timing')}
+          </div>
+        </div>
+      );
+    }
+
+    if (dashPage === 'tyres') {
+      return (
+        <div className="flex-1 min-h-0 grid grid-cols-[1fr_152px_1fr] gap-[3px]">
+          <div className="grid grid-rows-2 gap-[3px] min-h-0">
+            {renderDetailedTyreCard('FL · Avant G', p.tyres.fl)}
+            {renderDetailedTyreCard('RL · Arrière G', p.tyres.rl)}
+          </div>
+          <div className="flex flex-col gap-[3px] min-h-0">
+            <div className="flex-1 min-h-0">{renderCompactCenterCore()}</div>
+            <div className="bg-[#101216] rounded-[4px] border border-white/[0.06] px-2 py-1 text-[9px] ov-num flex items-center justify-between">
+              <span className="text-slate-400 font-bold">PIT PNEUS</span>
+              <div className="flex gap-1 font-black">
+                {(['fl', 'fr', 'rl', 'rr'] as const).map((c) => (
+                  <span
+                    key={c}
+                    className={p.pitChangeTyres[c] ? 'text-amber-300' : 'text-slate-600'}
+                  >
+                    {c.toUpperCase()}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-rows-2 gap-[3px] min-h-0">
+            {renderDetailedTyreCard('FR · Avant D', p.tyres.fr)}
+            {renderDetailedTyreCard('RR · Arrière D', p.tyres.rr)}
+          </div>
+        </div>
+      );
+    }
+
+    if (dashPage === 'fuel') {
+      const safetyLaps = config.settings.fuelSafetyLaps ?? 1;
+      const burn = p.fuelUseAvg5L > 0 ? p.fuelUseAvg5L : p.fuelUsePerLapL;
+      const needed = p.fuelToFinishL + safetyLaps * burn;
+      const toAdd = Math.max(0, needed - p.fuelLevelL);
+      return (
+        <div className="flex-1 min-h-0 grid grid-cols-[1fr_152px_1fr] gap-[3px]">
+          {renderMfmModule('fuel')}
+          {renderCompactCenterCore()}
+          <div className="bg-[#101216] rounded-[4px] border border-white/[0.06] p-2 flex flex-col justify-between ov-num">
+            <div className="flex items-center justify-between text-[8.5px] font-bold uppercase tracking-wider text-slate-500">
+              <span>Stratégie Pit</span>
+              <span className="text-slate-300">FENÊTRE T{p.pitWindowOpenLap}–T{p.pitWindowCloseLap}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <div className="bg-[#15181e] rounded-[3px] px-2 py-1 border border-white/[0.04]">
+                <div className="text-[8px] uppercase text-slate-500">Conso 5T</div>
+                <div className="text-[12px] font-bold text-white">{formatVolume(p.fuelUseAvg5L, units, 2)}</div>
+              </div>
+              <div className="bg-[#15181e] rounded-[3px] px-2 py-1 border border-white/[0.04]">
+                <div className="text-[8px] uppercase text-slate-500">Dernier T</div>
+                <div className="text-[12px] font-bold text-slate-200">{formatVolume(p.fuelUseLastLapL, units, 2)}</div>
+              </div>
+              <div className="bg-[#15181e] rounded-[3px] px-2 py-1 border border-white/[0.04]">
+                <div className="text-[8px] uppercase text-slate-500">Delta Fin</div>
+                <div
+                  className="text-[12px] font-black"
+                  style={{ color: p.fuelDeltaL >= 0 ? theme.palette.deltaGood : theme.palette.crit }}
+                >
+                  {p.fuelDeltaL >= 0 ? '+' : ''}
+                  {formatVolume(p.fuelDeltaL, units, 1)}
+                </div>
+              </div>
+              <div className="bg-[#15181e] rounded-[3px] px-2 py-1 border border-white/[0.04]">
+                <div className="text-[8px] uppercase text-slate-500">Remplir Pit</div>
+                <div className="text-[12px] font-black text-amber-300">
+                  +{formatVolume(toAdd, units, 1)}
+                </div>
+              </div>
+            </div>
+            <div className="pt-1 border-t border-white/[0.06] flex items-center justify-between text-[9.5px] text-slate-400">
+              <span>Arrêts: <strong className="text-white">{p.pitStopsRemaining}</strong></span>
+              <span>
+                PitFill: <strong className="text-emerald-300">+{formatVolume(p.pitFuelFillL, units, 1)}</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (dashPage === 'electronics') {
+      const defMapper = createDefaultMozaGsV2pConfig();
+      const profName = mapperState?.activeProfileName ?? defMapper.profiles[0].name;
+      const profColor = mapperState?.activeProfileColor ?? defMapper.profiles[0].color;
+      const profPos = mapperState?.activeProfilePosition ?? 1;
+      const controls =
+        mapperState?.activeProfileSummary ??
+        defMapper.profiles[0].mappings.map((m) => ({
+          controlSlotId: m.controlSlotId ?? m.id,
+          slotName: m.label,
+          slotShort: m.controlSlotId?.includes('left')
+            ? m.controlSlotId.includes('up')
+              ? 'TH.L ▲'
+              : 'TH.L ▼'
+            : m.controlSlotId?.includes('up')
+            ? 'TH.R ▲'
+            : 'TH.R ▼',
+          ruleLabel: m.label,
+          shortLabel: m.shortLabel,
+          actionSummary: formatActionSummary(m.action),
+        }));
+
+      const elecGrid = [
+        { label: 'BB', val: `${p.brakeBias.toFixed(1)}%`, col: '#ef4444' },
+        { label: 'TC 1', val: `${p.tcLevel}`, col: '#3b82f6' },
+        { label: 'TC 2', val: `${p.tc2Level}`, col: '#06b6d4' },
+        { label: 'ABS', val: `${p.absLevel}`, col: '#eab308' },
+        { label: 'MAP', val: `${p.engineMap}`, col: '#22c55e' },
+        {
+          label: 'BMIG',
+          val: p.brakeMigration !== undefined && p.brakeMigration !== null ? `${p.brakeMigration}` : '--',
+          col: '#f97316',
+        },
+        {
+          label: 'DIFF',
+          val: p.diffPreload !== undefined && p.diffPreload !== null ? `${p.diffPreload}` : '--',
+          col: '#f59e0b',
+        },
+        {
+          label: 'ARB AV/AR',
+          val:
+            p.arbFront !== undefined && p.arbFront !== null
+              ? `${p.arbFront}/${p.arbRear ?? '--'}`
+              : '--',
+          col: '#a855f7',
+        },
+      ];
+
+      return (
+        <div className="flex-1 min-h-0 flex flex-col gap-[3px] ov-num">
+          <div className="grid grid-cols-4 gap-[3px] flex-1 min-h-0">
+            {elecGrid.map((c) => (
+              <div
+                key={c.label}
+                className="bg-[#101216] rounded-[4px] border border-white/[0.06] px-2.5 py-1.5 flex flex-col justify-between"
+                style={{ borderTop: `2.5px solid ${c.col}` }}
+              >
+                <span className="text-[9px] font-black uppercase tracking-wider" style={{ color: c.col }}>
+                  {c.label}
+                </span>
+                <span className="text-xl font-black text-white leading-none">{c.val}</span>
+              </div>
+            ))}
+          </div>
+
+          <div
+            className="rounded-[4px] border px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0"
+            style={{
+              backgroundColor: hexToRgba(profColor, 0.14),
+              borderColor: hexToRgba(profColor, 0.45),
+            }}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className="px-1.5 py-0.5 rounded text-[10px] font-black text-black shrink-0"
+                style={{ backgroundColor: profColor }}
+              >
+                POS {profPos}
+              </span>
+              <span className="text-xs font-bold text-white truncate">{profName}</span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {controls.slice(0, 4).map((ctrl) => (
+                <span
+                  key={ctrl.controlSlotId}
+                  className="px-1.5 py-0.5 rounded bg-black/50 border border-white/10 text-[9.5px] font-mono text-slate-200"
+                >
+                  <span className="text-slate-400">{ctrl.slotShort}</span>{' '}
+                  <strong className="text-white">{ctrl.shortLabel}</strong>
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // 'engine'
+    return (
+      <div className="flex-1 min-h-0 grid grid-cols-[1fr_152px_1fr] gap-[3px]">
+        {renderMfmModule('engine')}
+        {renderCompactCenterCore()}
+        {renderMfmModule('relative')}
+      </div>
+    );
+  };
+
   return (
     <OverlayCard frameless opacity={widgetConfig.opacity}>
       <div
@@ -526,11 +892,31 @@ export const RaceDashboardWidget: React.FC<WidgetProps> = ({ telemetry, config, 
             </span>
           </div>
 
-          <div className="flex items-center gap-2 text-[9.5px] text-slate-400 shrink-0">
+          <div className="flex items-center gap-1.5 text-[9.5px] text-slate-400 shrink-0">
             <span>
               TRK {formatTemp(telemetry.weather.trackTempC, units)} · AIR{' '}
               {formatTemp(telemetry.weather.airTempC, units)}
             </span>
+            <span
+              className="px-1.5 py-[1px] rounded font-black text-[8.5px]"
+              style={{
+                backgroundColor: hexToRgba(dashMeta.color, 0.22),
+                color: dashMeta.color,
+              }}
+            >
+              {dashMeta.shortLabel}
+            </span>
+            {mapperState?.enabled && (
+              <span
+                className="px-1.5 py-[1px] rounded font-black text-[8.5px]"
+                style={{
+                  backgroundColor: hexToRgba(mapperState.activeProfileColor, 0.22),
+                  color: mapperState.activeProfileColor,
+                }}
+              >
+                P{mapperState.activeProfilePosition}:{mapperState.activeProfileShort}
+              </span>
+            )}
             {p.pitLimiterOn && (
               <span className="px-1 py-[1px] rounded bg-amber-500 text-black font-black text-[8.5px]">
                 PIT LIM
@@ -539,135 +925,139 @@ export const RaceDashboardWidget: React.FC<WidgetProps> = ({ telemetry, config, 
           </div>
         </div>
 
-        {/* ROW 3: Main 3-Column Body (Left MFM | Center Gear/Delta or Pit Mode | Right MFM) */}
-        <div className="flex-1 min-h-0 grid grid-cols-[1fr_176px_1fr] gap-[3px]">
-          <div className="min-h-0">{renderMfmModule(leftModule)}</div>
+        {/* ROW 3: Page Body */}
+        {dashPage === 'race' ? (
+          <div className="flex-1 min-h-0 grid grid-cols-[1fr_176px_1fr] gap-[3px]">
+            <div className="min-h-0">{renderMfmModule(leftModule)}</div>
 
-          {/* Center Core Block */}
-          {inPitDisplay ? (
-            <div
-              className="h-full rounded-[4px] border flex flex-col justify-between p-2 ov-num"
-              style={{
-                backgroundColor: pitOverspeed ? '#3b0d12' : '#0f1612',
-                borderColor: pitOverspeed ? '#ef4444' : '#22c55e',
-              }}
-            >
+            {/* Center Core Block */}
+            {inPitDisplay ? (
               <div
-                className="w-full py-1 rounded-[3px] text-center text-[10px] font-black uppercase tracking-wider"
+                className="h-full rounded-[4px] border flex flex-col justify-between p-2 ov-num"
                 style={{
-                  backgroundColor: pitOverspeed ? '#ef4444' : '#22c55e',
-                  color: '#050507',
+                  backgroundColor: pitOverspeed ? '#3b0d12' : '#0f1612',
+                  borderColor: pitOverspeed ? '#ef4444' : '#22c55e',
                 }}
               >
-                {pitOverspeed ? 'RALENTIR · PIT OVERSPEED' : 'PIT LIMITER ACTIF'}
-              </div>
-
-              <div className="text-center my-auto">
-                <div className="text-[44px] font-black leading-none text-white">
-                  {speed.value}
-                </div>
-                <div className="text-[10px] text-slate-400 mt-1">
-                  LIMITE <strong className="text-white">{pitLimitDisplay.value}</strong>{' '}
-                  {pitLimitDisplay.unit}
-                </div>
-              </div>
-
-              <div className="pt-1.5 border-t border-white/10 flex items-center justify-between text-[10px]">
-                <span className="text-slate-400">
-                  BOX{' '}
-                  <strong className="text-amber-300">
-                    {p.pitStallDistMeters >= 0
-                      ? `${p.pitStallDistMeters.toFixed(1)}m`
-                      : `-${Math.abs(p.pitStallDistMeters).toFixed(1)}m`}
-                  </strong>
-                </span>
-                <span className="text-emerald-300 font-bold">
-                  +{formatVolume(p.pitFuelFillL, units, 1)}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="h-full bg-[#101216] rounded-[4px] border border-white/[0.06] p-1.5 flex flex-col justify-between ov-num">
-              {/* Top Delta Pill + Micro Bar */}
-              <div className="space-y-1">
                 <div
-                  className="w-full py-[3px] rounded-[3px] text-center text-sm font-black leading-none"
+                  className="w-full py-1 rounded-[3px] text-center text-[10px] font-black uppercase tracking-wider"
                   style={{
-                    backgroundColor: deltaColor,
+                    backgroundColor: pitOverspeed ? '#ef4444' : '#22c55e',
                     color: '#050507',
                   }}
                 >
-                  {formatDelta(delta)}
+                  {pitOverspeed ? 'RALENTIR · PIT OVERSPEED' : 'PIT LIMITER ACTIF'}
                 </div>
-                <div className="relative h-1.5 w-full rounded-full bg-black/60 overflow-hidden">
-                  <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/70 z-10" />
+
+                <div className="text-center my-auto">
+                  <div className="text-[44px] font-black leading-none text-white">
+                    {speed.value}
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-1">
+                    LIMITE <strong className="text-white">{pitLimitDisplay.value}</strong>{' '}
+                    {pitLimitDisplay.unit}
+                  </div>
+                </div>
+
+                <div className="pt-1.5 border-t border-white/10 flex items-center justify-between text-[10px]">
+                  <span className="text-slate-400">
+                    BOX{' '}
+                    <strong className="text-amber-300">
+                      {p.pitStallDistMeters >= 0
+                        ? `${p.pitStallDistMeters.toFixed(1)}m`
+                        : `-${Math.abs(p.pitStallDistMeters).toFixed(1)}m`}
+                    </strong>
+                  </span>
+                  <span className="text-emerald-300 font-bold">
+                    +{formatVolume(p.pitFuelFillL, units, 1)}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="h-full bg-[#101216] rounded-[4px] border border-white/[0.06] p-1.5 flex flex-col justify-between ov-num">
+                {/* Top Delta Pill + Micro Bar */}
+                <div className="space-y-1">
                   <div
-                    className="absolute top-0 bottom-0"
+                    className="w-full py-[3px] rounded-[3px] text-center text-sm font-black leading-none"
                     style={{
-                      left: isFaster ? `${50 - deltaBarPct}%` : '50%',
-                      width: `${deltaBarPct}%`,
                       backgroundColor: deltaColor,
+                      color: '#050507',
                     }}
-                  />
-                </div>
-              </div>
-
-              {/* Center Gear + Flanking Thin Brake / Throttle Strips */}
-              <div className="flex-1 flex items-center justify-between gap-1.5 my-1 min-h-0">
-                {showPedalStrips ? (
-                  <div className="w-1.5 h-full max-h-[82px] rounded-full bg-black/70 overflow-hidden flex items-end">
+                  >
+                    {formatDelta(delta)}
+                  </div>
+                  <div className="relative h-1.5 w-full rounded-full bg-black/60 overflow-hidden">
+                    <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/70 z-10" />
                     <div
-                      className="w-full"
+                      className="absolute top-0 bottom-0"
                       style={{
-                        height: `${Math.round(p.brake * 100)}%`,
-                        backgroundColor: p.absActive ? theme.palette.warn : theme.palette.brake,
+                        left: isFaster ? `${50 - deltaBarPct}%` : '50%',
+                        width: `${deltaBarPct}%`,
+                        backgroundColor: deltaColor,
                       }}
                     />
                   </div>
-                ) : (
-                  <span className="w-1.5" />
-                )}
-
-                <div
-                  className="text-[62px] font-black leading-none select-none"
-                  style={{ color: shiftNow ? '#38bdf8' : '#ffffff' }}
-                >
-                  {formatGear(p.gear)}
                 </div>
 
-                {showPedalStrips ? (
-                  <div className="w-1.5 h-full max-h-[82px] rounded-full bg-black/70 overflow-hidden flex items-end">
-                    <div
-                      className="w-full"
-                      style={{
-                        height: `${Math.round(p.throttle * 100)}%`,
-                        backgroundColor: theme.palette.throttle,
-                      }}
-                    />
+                {/* Center Gear + Flanking Thin Brake / Throttle Strips */}
+                <div className="flex-1 flex items-center justify-between gap-1.5 my-1 min-h-0">
+                  {showPedalStrips ? (
+                    <div className="w-1.5 h-full max-h-[82px] rounded-full bg-black/70 overflow-hidden flex items-end">
+                      <div
+                        className="w-full"
+                        style={{
+                          height: `${Math.round(p.brake * 100)}%`,
+                          backgroundColor: p.absActive ? theme.palette.warn : theme.palette.brake,
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <span className="w-1.5" />
+                  )}
+
+                  <div
+                    className="text-[62px] font-black leading-none select-none"
+                    style={{ color: shiftNow ? '#38bdf8' : '#ffffff' }}
+                  >
+                    {formatGear(p.gear)}
                   </div>
-                ) : (
-                  <span className="w-1.5" />
-                )}
-              </div>
 
-              {/* Bottom Speed & RPM */}
-              <div className="pt-1 border-t border-white/[0.06] flex items-baseline justify-between px-1">
-                <div className="flex items-baseline gap-1">
-                  <span className="text-lg font-black text-white leading-none">{speed.value}</span>
-                  <span className="text-[8.5px] text-slate-400 font-bold">{speed.unit}</span>
+                  {showPedalStrips ? (
+                    <div className="w-1.5 h-full max-h-[82px] rounded-full bg-black/70 overflow-hidden flex items-end">
+                      <div
+                        className="w-full"
+                        style={{
+                          height: `${Math.round(p.throttle * 100)}%`,
+                          backgroundColor: theme.palette.throttle,
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <span className="w-1.5" />
+                  )}
                 </div>
-                <div className="text-[10px] text-slate-400 font-semibold">
-                  {Math.round(p.rpm).toLocaleString('fr-FR')} <span className="text-[8px]">RPM</span>
+
+                {/* Bottom Speed & RPM */}
+                <div className="pt-1 border-t border-white/[0.06] flex items-baseline justify-between px-1">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-lg font-black text-white leading-none">{speed.value}</span>
+                    <span className="text-[8.5px] text-slate-400 font-bold">{speed.unit}</span>
+                  </div>
+                  <div className="text-[10px] text-slate-400 font-semibold">
+                    {Math.round(p.rpm).toLocaleString('fr-FR')} <span className="text-[8px]">RPM</span>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          <div className="min-h-0">{renderMfmModule(rightModule)}</div>
-        </div>
+            <div className="min-h-0">{renderMfmModule(rightModule)}</div>
+          </div>
+        ) : (
+          renderSpecializedPage()
+        )}
 
-        {/* ROW 4: Rotary Electronics Bar */}
-        {showElectronicsBar && (
+        {/* ROW 4: Rotary Electronics Bar or Dash Page Dots */}
+        {dashPage === 'race' && showElectronicsBar ? (
           <div
             className="grid gap-[3px] shrink-0 ov-num"
             style={{ gridTemplateColumns: `repeat(${electronicsCells.length}, minmax(0, 1fr))` }}
@@ -687,6 +1077,25 @@ export const RaceDashboardWidget: React.FC<WidgetProps> = ({ telemetry, config, 
                 <span className="text-[11px] font-extrabold text-white">{cell.value}</span>
               </div>
             ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-6 gap-[3px] shrink-0 ov-num">
+            {DASH_PAGE_LIST.map((pg) => {
+              const active = pg.id === dashPage;
+              return (
+                <div
+                  key={pg.id}
+                  className="rounded-[3px] py-0.5 text-center text-[8.5px] font-black tracking-wider border"
+                  style={{
+                    backgroundColor: active ? hexToRgba(pg.color, 0.24) : '#0e1015',
+                    borderColor: active ? hexToRgba(pg.color, 0.65) : 'rgba(255,255,255,0.05)',
+                    color: active ? pg.color : '#64748b',
+                  }}
+                >
+                  {pg.shortLabel}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

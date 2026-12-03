@@ -1,8 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Lock, Move } from 'lucide-react';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { useTelemetry } from '../hooks/useTelemetry';
 import { WIDGET_MAP } from '../registry/widgets';
+import type { DeviceMapperRuntimeState } from '../types/deviceMapper';
 import type { WidgetId } from '../types/overlay';
 import { evaluateWidgetVisibility } from '../utils/visibilityEngine';
 import { WidgetRenderer } from './WidgetRenderer';
@@ -18,11 +19,25 @@ export const OverlayWindowShell: React.FC<OverlayWindowShellProps> = ({
   port,
   isObsMode,
 }) => {
-  const { telemetry, inputHistory, remoteConfig } = useTelemetry({ port, widgetId });
+  const { telemetry, inputHistory, remoteConfig, mapperState: wsMapperState } = useTelemetry({
+    port,
+    widgetId,
+  });
   const { config, updateSettings } = useAppConfig(remoteConfig);
+  const [ipcMapperState, setIpcMapperState] = useState<DeviceMapperRuntimeState | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const lastReportedHeightRef = useRef<number>(0);
   const fitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const api = window.apexAPI;
+    if (!api) return;
+    api.getMapperState().then(setIpcMapperState).catch(() => {});
+    const unsub = api.onMapperState(setIpcMapperState);
+    return () => unsub();
+  }, []);
+
+  const mapperState = wsMapperState ?? ipcMapperState;
 
   const meta = WIDGET_MAP[widgetId];
   const widgetConfig = config.widgets[widgetId];
@@ -104,6 +119,7 @@ export const OverlayWindowShell: React.FC<OverlayWindowShellProps> = ({
             inputHistory={inputHistory}
             config={config}
             widgetConfig={widgetConfig}
+            mapperState={mapperState}
           />
         ) : (
           <div className="w-full h-full rounded-md bg-[#0a0b0e]/85 border border-white/10 flex items-center justify-center text-[11px] text-slate-400 font-mono">

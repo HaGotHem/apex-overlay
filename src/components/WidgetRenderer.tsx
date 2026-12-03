@@ -37,6 +37,7 @@ import { RaceCardWidget } from '../widgets/driving/RaceCardWidget';
 import { CustomReadoutWidget } from '../widgets/driving/CustomReadoutWidget';
 import { BottomingDetectorWidget } from '../widgets/driving/BottomingDetectorWidget';
 import { ElectronicsHudWidget } from '../widgets/driving/ElectronicsHudWidget';
+import { WheelMapperHudWidget } from '../widgets/driving/WheelMapperHudWidget';
 
 // Environnement (8)
 import { RadarWidget } from '../widgets/environment/RadarWidget';
@@ -98,6 +99,7 @@ const WIDGET_COMPONENTS: Record<WidgetId, React.FC<WidgetProps>> = {
   'custom-readout': CustomReadoutWidget,
   'bottoming-detector': BottomingDetectorWidget,
   'electronics-hud': ElectronicsHudWidget,
+  'wheel-mapper-hud': WheelMapperHudWidget,
 
   radar: RadarWidget,
   'side-bars': SideBarsWidget,

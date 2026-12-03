@@ -290,6 +290,7 @@ const PREFERRED_ZONES: Partial<Record<WidgetId, ZoneSlot>> = {
   damage: 'bottom-left',
   'bottoming-detector': 'bottom-left',
   'electronics-hud': 'bottom-center',
+  'wheel-mapper-hud': 'bottom-center',
   'twitch-chat': 'bottom-left',
   'race-dashboard': 'bottom-center',
   'speed-gear-rpm': 'bottom-center',

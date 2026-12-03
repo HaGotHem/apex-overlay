@@ -14,6 +14,7 @@ interface HotkeysAutoFuelTabProps {
   updateSettings: (patch: Partial<AppSettings>) => void;
   capturingGamepadAction: HotkeyActionId | null;
   onStartCaptureGamepad: (action: HotkeyActionId | null) => void;
+  onOpenMapper?: () => void;
 }
 
 const HOTKEY_LABELS: Array<{ id: HotkeyActionId; label: string }> = [
@@ -49,6 +50,7 @@ export const HotkeysAutoFuelTab: React.FC<HotkeysAutoFuelTabProps> = ({
   updateSettings,
   capturingGamepadAction,
   onStartCaptureGamepad,
+  onOpenMapper,
 }) => {
   const [capturingKeyAction, setCapturingKeyAction] = useState<HotkeyActionId | null>(null);
   const [pitStatus, setPitStatus] = useState<string>('');
@@ -193,6 +195,20 @@ export const HotkeysAutoFuelTab: React.FC<HotkeysAutoFuelTabProps> = ({
 
       {/* Keyboard Hotkeys + Steering Wheel / Button Box Gamepad Bindings */}
       <div className="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2.5">
+        {onOpenMapper && (
+          <button
+            type="button"
+            onClick={onOpenMapper}
+            className="w-full py-2 px-2.5 rounded-lg bg-red-600/20 hover:bg-red-600/30 border border-red-500/45 text-red-200 text-xs font-bold flex items-center justify-between transition-colors"
+          >
+            <span className="flex items-center gap-1.5">
+              <Gamepad2 className="w-3.5 h-3.5 text-red-400" />
+              Ouvrir Device Mapper (Moza GS V2P / Rotaries)
+            </span>
+            <span className="font-mono text-[11px]">→</span>
+          </button>
+        )}
+
         <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
           <Keyboard className="w-3.5 h-3.5" />
           Raccourcis Clavier &amp; Boutons Volant

@@ -804,6 +804,34 @@ class IRacingSharedMem:
         tc_level = int(g("dcTractionControl", 3))
         abs_level = int(g("dcABS", 3))
         eng_map = int(g("dcFuelMixture", 1))
+        brake_migration = (
+            round(float(g("dcBrakeMigration", 0.0)), 2)
+            if "dcBrakeMigration" in self.var_headers
+            else (
+                round(float(g("dcPeakBrakeBias", 0.0)), 2)
+                if "dcPeakBrakeBias" in self.var_headers
+                else None
+            )
+        )
+        diff_preload = (
+            round(float(g("dcDiffPreload", 0.0)), 1)
+            if "dcDiffPreload" in self.var_headers
+            else (
+                round(float(g("dcDiffEntry", 0.0)), 1)
+                if "dcDiffEntry" in self.var_headers
+                else None
+            )
+        )
+        arb_front = (
+            int(g("dcAntiRollFront", 0))
+            if "dcAntiRollFront" in self.var_headers
+            else None
+        )
+        arb_rear = (
+            int(g("dcAntiRollRear", 0))
+            if "dcAntiRollRear" in self.var_headers
+            else None
+        )
 
         # Nearest ahead / behind
         ahead = [d["relativeGap"] for d in relative if d["relativeGap"] > 0]
@@ -1075,6 +1103,10 @@ class IRacingSharedMem:
                 "tc2Level": int(g("dcTractionControl2", 0)),
                 "absLevel": abs_level,
                 "engineMap": eng_map,
+                "brakeMigration": brake_migration,
+                "diffPreload": diff_preload,
+                "arbFront": arb_front,
+                "arbRear": arb_rear,
                 "latG": round(float(g("LatAccel", 0.0)) / 9.80665, 3),
                 "longG": round(float(g("LongAccel", 0.0)) / 9.80665, 3),
                 "vertG": round(float(g("VertAccel", 9.81)) / 9.80665, 3),
@@ -1174,6 +1206,26 @@ class IRacingSharedMem:
                 "brakeBias": {"label": "Brake Bias", "value": round(brake_bias, 1), "unit": "%"},
                 "tcLevel": {"label": "TC", "value": tc_level, "unit": ""},
                 "absLevel": {"label": "ABS", "value": abs_level, "unit": ""},
+                **(
+                    {"brakeMigration": {"label": "Brake Mig", "value": brake_migration, "unit": ""}}
+                    if brake_migration is not None
+                    else {}
+                ),
+                **(
+                    {"diffPreload": {"label": "Diff Preload", "value": diff_preload, "unit": ""}}
+                    if diff_preload is not None
+                    else {}
+                ),
+                **(
+                    {"arbFront": {"label": "ARB Front", "value": arb_front, "unit": ""}}
+                    if arb_front is not None
+                    else {}
+                ),
+                **(
+                    {"arbRear": {"label": "ARB Rear", "value": arb_rear, "unit": ""}}
+                    if arb_rear is not None
+                    else {}
+                ),
                 "oilTemp": {"label": "Oil Temp", "value": round(oil_temp, 1), "unit": "°C"},
                 "waterTemp": {"label": "Water Temp", "value": round(water_temp, 1), "unit": "°C"},
                 "fuelPress": {"label": "Fuel Press", "value": round(fuel_press, 2), "unit": "bar"},

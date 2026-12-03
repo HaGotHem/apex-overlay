@@ -14,7 +14,7 @@ interface CompositeOverlayShellProps {
  * coordinates & scale on one transparent canvas (1920x1080 or custom scene size).
  */
 export const CompositeOverlayShell: React.FC<CompositeOverlayShellProps> = ({ port }) => {
-  const { telemetry, inputHistory, remoteConfig } = useTelemetry({
+  const { telemetry, inputHistory, remoteConfig, mapperState } = useTelemetry({
     port,
     maxFps: 60,
     trackInputs: true,
@@ -63,6 +63,7 @@ export const CompositeOverlayShell: React.FC<CompositeOverlayShellProps> = ({ po
               inputHistory={inputHistory}
               config={config}
               widgetConfig={wCfg}
+              mapperState={mapperState}
             />
           </div>
         );

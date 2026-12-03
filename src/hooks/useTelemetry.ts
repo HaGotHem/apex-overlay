@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InputSample, TelemetryState } from '../types/telemetry';
+import type { DeviceMapperRuntimeState } from '../types/deviceMapper';
 import type { AppConfig, WidgetId } from '../types/overlay';
 import type { EndurancePlan } from '../types/endurance';
 
@@ -17,6 +18,7 @@ const HIGH_FREQ_WIDGETS = new Set<WidgetId>([
   'spotter-proximity-arcs',
   'bottoming-detector',
   'electronics-hud',
+  'wheel-mapper-hud',
   'pit-stall-assist',
   'pit-lights',
   'boost-battery',
@@ -72,6 +74,7 @@ interface UseTelemetryResult {
   wsConnected: boolean;
   remoteConfig: AppConfig | null;
   remoteEndurance: EndurancePlan | null;
+  mapperState: DeviceMapperRuntimeState | null;
   sendWsMessage: (payload: Record<string, unknown>) => boolean;
 }
 
@@ -96,6 +99,7 @@ export function useTelemetry(portOrOpts: number | UseTelemetryOptions = 19850): 
   }>({ telemetry: null, inputHistory: [] });
   const [remoteConfig, setRemoteConfig] = useState<AppConfig | null>(null);
   const [remoteEndurance, setRemoteEndurance] = useState<EndurancePlan | null>(null);
+  const [mapperState, setMapperState] = useState<DeviceMapperRuntimeState | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
 
   const ringRef = useRef<InputRingBuffer>(new InputRingBuffer());
@@ -156,7 +160,8 @@ export function useTelemetry(portOrOpts: number | UseTelemetryOptions = 19850): 
             const msg = JSON.parse(event.data as string) as
               | { type: 'telemetry'; data: TelemetryState }
               | { type: 'config'; data: AppConfig }
-              | { type: 'endurance'; data: EndurancePlan };
+              | { type: 'endurance'; data: EndurancePlan }
+              | { type: 'mapper'; data: DeviceMapperRuntimeState };
             if (msg.type === 'telemetry') {
               const state = msg.data;
               if (trackInputs) {
@@ -191,6 +196,8 @@ export function useTelemetry(portOrOpts: number | UseTelemetryOptions = 19850): 
               setRemoteConfig(msg.data);
             } else if (msg.type === 'endurance') {
               setRemoteEndurance(msg.data);
+            } else if (msg.type === 'mapper') {
+              setMapperState(msg.data);
             }
           } catch {
             // ignore bad frame
@@ -230,6 +237,7 @@ export function useTelemetry(portOrOpts: number | UseTelemetryOptions = 19850): 
     wsConnected,
     remoteConfig,
     remoteEndurance,
+    mapperState,
     sendWsMessage,
   };
 }

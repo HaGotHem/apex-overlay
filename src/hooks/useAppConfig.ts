@@ -14,6 +14,14 @@ import type {
   LicenseProfile,
   RaceRecord,
 } from '../types/dashboard';
+import type {
+  DashPageId,
+  DeviceMapperConfig,
+  DeviceMapperRuntimeState,
+  LearnTargetDescriptor,
+  MapperOutputAction,
+  PhysicalInputRef,
+} from '../types/deviceMapper';
 import type { EndurancePlan } from '../types/endurance';
 import type { RecordedSession, RecordedSessionMeta } from '../types/telemetrySession';
 import {
@@ -103,9 +111,34 @@ declare global {
         driverInfo?: { driverName?: string; custId?: number }
       ) => Promise<CareerDashboardData>;
       resetDashboardData: () => Promise<CareerDashboardData>;
+      getMapperConfig: () => Promise<DeviceMapperConfig>;
+      saveMapperConfig: (
+        config: DeviceMapperConfig
+      ) => Promise<{ config: DeviceMapperConfig; state: DeviceMapperRuntimeState }>;
+      resetMapperPreset: (
+        preset: 'moza-gs-v2p' | 'generic'
+      ) => Promise<{ config: DeviceMapperConfig; state: DeviceMapperRuntimeState }>;
+      getMapperState: () => Promise<DeviceMapperRuntimeState>;
+      setMapperLearnMode: (
+        target: LearnTargetDescriptor | null
+      ) => Promise<DeviceMapperRuntimeState>;
+      setMapperActiveProfile: (profileId: string) => Promise<DeviceMapperRuntimeState>;
+      setMapperActiveDashSlot: (slotId: string) => Promise<DeviceMapperRuntimeState>;
+      setMapperDashPage: (page: DashPageId) => Promise<DeviceMapperRuntimeState>;
+      simulateMapperControlSlot: (slotId: string) => Promise<DeviceMapperRuntimeState>;
+      testMapperAction: (
+        action: MapperOutputAction,
+        delayMs?: number,
+        label?: string
+      ) => Promise<{ scheduledMs: number }>;
+      refreshMapperDevices: () => Promise<DeviceMapperRuntimeState>;
       onConfigUpdated: (cb: (config: AppConfig) => void) => () => void;
       onIRacingStatus: (cb: (connected: boolean) => void) => () => void;
       onDashboardUpdated: (cb: (data: CareerDashboardData) => void) => () => void;
+      onMapperState: (cb: (state: DeviceMapperRuntimeState) => void) => () => void;
+      onMapperLearnedInput: (
+        cb: (payload: { target: LearnTargetDescriptor; input: PhysicalInputRef }) => void
+      ) => () => void;
     };
   }
 }

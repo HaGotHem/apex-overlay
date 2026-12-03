@@ -605,6 +605,7 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     defaultBounds: { x: 620, y: 736, width: 680, height: 320 },
     defaultEnabled: false,
     defaultSettings: {
+      dashPage: 'race',
       leftModule: 'timing',
       rightModule: 'fuel',
       deltaReference: 'best',
@@ -615,6 +616,19 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
       ledCount: 18,
     },
     optionSchema: [
+      {
+        key: 'dashPage',
+        label: 'Page Dash active (Rotary Dash)',
+        type: 'select',
+        options: [
+          { value: 'race', label: 'Course (Vue complète)' },
+          { value: 'qualify', label: 'Qualif & Delta géant' },
+          { value: 'tyres', label: 'Pneus & Pressions (4 coins)' },
+          { value: 'fuel', label: 'Carburant & Pit Stratégie' },
+          { value: 'electronics', label: 'Électronique & Profil Volant' },
+          { value: 'engine', label: 'Moteur, Santé & Relatif' },
+        ],
+      },
       {
         key: 'leftModule',
         label: 'Module gauche (MFM)',
@@ -829,6 +843,36 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
       { key: 'alwaysVisible', label: 'Rester toujours visible (sinon auto-masqué)', type: 'boolean' },
       { key: 'showDeltaArrow', label: 'Flèche variation ▲ / ▼', type: 'boolean' },
       { key: 'showProgressBar', label: 'Barre de compte à rebours', type: 'boolean' },
+    ],
+  },
+  {
+    id: 'wheel-mapper-hud',
+    name: 'Profil Volant & Rotary HUD',
+    category: 'driving',
+    description: 'Affiche le profil actif du rotary Moza GS V2P, la légende des molettes (BB, TC, BMIG, DIFF...) et la page Dash liée.',
+    defaultBounds: { x: 690, y: 860, width: 540, height: 86 },
+    defaultEnabled: false,
+    defaultSettings: {
+      displayMode: 'always',
+      displayDurationSec: 3.5,
+      showControlLegend: true,
+      showDashBadge: true,
+      showLastAction: true,
+    },
+    optionSchema: [
+      {
+        key: 'displayMode',
+        label: 'Mode d’affichage',
+        type: 'select',
+        options: [
+          { value: 'always', label: 'Toujours visible (Bandeau cockpit)' },
+          { value: 'popup', label: 'Pop-up temporaire au changement' },
+        ],
+      },
+      { key: 'displayDurationSec', label: 'Durée du pop-up', type: 'number', min: 1.0, max: 10.0, step: 0.5, unit: 's' },
+      { key: 'showControlLegend', label: 'Légende des molettes / boutons actifs', type: 'boolean' },
+      { key: 'showDashBadge', label: 'Badge Page Dash active', type: 'boolean' },
+      { key: 'showLastAction', label: 'Dernière action déclenchée', type: 'boolean' },
     ],
   },
 

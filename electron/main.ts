@@ -20,8 +20,15 @@ import type { EndurancePlan } from '../src/types/endurance';
 import type { TelemetryState } from '../src/types/telemetry';
 import { WIDGET_REGISTRY } from '../src/registry/widgets';
 import { snapPosition, type RectBox } from '../src/utils/layoutEngine';
+import type {
+  DashPageId,
+  DeviceMapperConfig,
+  LearnTargetDescriptor,
+  MapperOutputAction,
+} from '../src/types/deviceMapper';
 import { CareerStore, CareerTracker } from './careerStore';
 import { ConfigStore } from './configStore';
+import { DeviceMapperManager } from './deviceMapperManager';
 import { IRacingBridgeManager } from './bridgeManager';
 import { DemoTelemetrySimulator } from './demoSimulator';
 import { EnduranceStore, sendDiscordWebhook } from './enduranceStore';
@@ -40,6 +47,7 @@ let sessionStore: SessionStore;
 let liveRecorder: LiveLapRecorder;
 let telemetryServer: TelemetryServer;
 let bridgeManager: IRacingBridgeManager;
+let deviceMapperManager: DeviceMapperManager;
 let demoSim: DemoTelemetrySimulator;
 let tickInterval: NodeJS.Timeout | null = null;
 let lastLiveTimestamp = 0;
@@ -329,6 +337,23 @@ function cycleRaceDashModule(side: 'left' | 'right'): AppConfig {
   return updated;
 }
 
+function setRaceDashModule(
+  side: 'left' | 'right',
+  moduleName: 'cycle' | 'timing' | 'fuel' | 'tyres' | 'relative' | 'engine'
+): AppConfig {
+  if (moduleName === 'cycle') {
+    return cycleRaceDashModule(side);
+  }
+  const cur = configStore.get();
+  const dash = cur.widgets['race-dashboard'];
+  const key = side === 'left' ? 'leftModule' : 'rightModule';
+  const updated = configStore.updateWidget('race-dashboard', {
+    settings: { ...dash.settings, [key]: moduleName },
+  });
+  broadcastConfigToAll(updated);
+  return updated;
+}
+
 function handleRemoteClientAction(action: RemoteClientAction): void {
   if (action.type === 'pit' && action.payload) {
     bridgeManager?.sendPitCommand(action.payload as PitCommandPayload);
@@ -344,6 +369,12 @@ function handleRemoteClientAction(action: RemoteClientAction): void {
       syncAllOverlayWindows(updated);
       broadcastConfigToAll(updated);
     }
+  } else if (action.type === 'mapper_profile' && action.payload) {
+    const pid = String((action.payload as { profileId?: string }).profileId ?? '');
+    if (pid) deviceMapperManager?.setActiveProfile(pid);
+  } else if (action.type === 'mapper_dash_page' && action.payload) {
+    const page = String((action.payload as { page?: string }).page ?? '') as DashPageId;
+    if (page) deviceMapperManager?.setDashPage(page);
   }
 }
 
@@ -546,6 +577,39 @@ function registerIpcHandlers(): void {
   ipcMain.handle('sessions:save', (_e, session) => sessionStore.saveSession(session));
   ipcMain.handle('sessions:delete', (_e, id: string) => sessionStore.deleteSession(id));
   ipcMain.handle('sessions:getLive', () => liveRecorder.getCurrentSession());
+
+  ipcMain.handle('mapper:getConfig', () => deviceMapperManager.getConfig());
+  ipcMain.handle('mapper:saveConfig', (_e, next: DeviceMapperConfig) =>
+    deviceMapperManager.saveConfig(next)
+  );
+  ipcMain.handle('mapper:resetPreset', (_e, preset: 'moza-gs-v2p' | 'generic') =>
+    deviceMapperManager.resetPreset(preset)
+  );
+  ipcMain.handle('mapper:getState', () => deviceMapperManager.getState());
+  ipcMain.handle('mapper:setLearn', (_e, target: LearnTargetDescriptor | null) =>
+    deviceMapperManager.setLearnMode(target)
+  );
+  ipcMain.handle('mapper:setActiveProfile', (_e, profileId: string) =>
+    deviceMapperManager.setActiveProfile(profileId)
+  );
+  ipcMain.handle('mapper:setActiveDashSlot', (_e, slotId: string) =>
+    deviceMapperManager.setActiveDashSlot(slotId)
+  );
+  ipcMain.handle('mapper:setDashPage', (_e, page: DashPageId) =>
+    deviceMapperManager.setDashPage(page)
+  );
+  ipcMain.handle('mapper:simulateSlot', (_e, slotId: string) =>
+    deviceMapperManager.simulateControlSlot(slotId)
+  );
+  ipcMain.handle(
+    'mapper:testAction',
+    (_e, action: MapperOutputAction, delayMs?: number, label?: string) =>
+      deviceMapperManager.testAction(action, delayMs, label)
+  );
+  ipcMain.handle('mapper:refreshDevices', () => {
+    deviceMapperManager.refreshDevices();
+    return deviceMapperManager.getState();
+  });
 }
 
 function tryRegisterShortcut(accel: string | undefined, handler: () => void): void {
@@ -637,11 +701,68 @@ if (!gotSingleInstanceLock) {
     enduranceStore = new EnduranceStore();
     liveRecorder = new LiveLapRecorder(sessionStore);
     demoSim = new DemoTelemetrySimulator();
+    deviceMapperManager = new DeviceMapperManager({
+      getLayoutProfiles: () => configStore.get().profiles,
+      onStateChanged: (state) => {
+        telemetryServer?.broadcastMapperState(state);
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('mapper:state', state);
+        }
+        for (const win of overlayWindows.values()) {
+          if (!win.isDestroyed()) {
+            win.webContents.send('mapper:state', state);
+          }
+        }
+      },
+      onLearnCapture: (target, input) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('mapper:learnedInput', { target, input });
+        }
+      },
+      onApplyDashPage: (page) => {
+        const cur = configStore.get();
+        const dash = cur.widgets['race-dashboard'];
+        const updated = configStore.updateWidget('race-dashboard', {
+          settings: { ...dash.settings, dashPage: page },
+        });
+        broadcastConfigToAll(updated);
+      },
+      onSetDashMfm: (side, moduleName) => {
+        setRaceDashModule(side, moduleName);
+      },
+      onApplyLayoutProfile: (profileId) => {
+        const updated = configStore.applyProfile(profileId);
+        syncAllOverlayWindows(updated);
+        broadcastConfigToAll(updated);
+      },
+      onSetBrowserDashUrl: (url) => {
+        const updated = configStore.updateSettings({ browserSourceUrl: url });
+        broadcastConfigToAll(updated);
+      },
+      onPitAction: (pitAction) => {
+        if (pitAction === 'auto_fuel') {
+          triggerAutoFuel('Device Mapper');
+        } else {
+          bridgeManager?.sendPitCommand({ action: pitAction });
+        }
+      },
+      onOverlayCmd: (cmd) => {
+        const cur = configStore.get();
+        const patch =
+          cmd === 'toggle_lock'
+            ? { locked: !cur.settings.locked }
+            : { overlaysVisible: !cur.settings.overlaysVisible };
+        const updated = configStore.updateSettings(patch);
+        syncAllOverlayWindows(updated);
+        broadcastConfigToAll(updated);
+      },
+    });
     telemetryServer = new TelemetryServer(
       configStore.get().settings.serverPort,
       () => configStore.get(),
       {
         getEndurance: () => enduranceStore.get(),
+        getMapperState: () => deviceMapperManager?.getState() ?? null,
         onRemoteAction: handleRemoteClientAction,
       }
     );
@@ -649,6 +770,7 @@ if (!gotSingleInstanceLock) {
     if (boundPort !== configStore.get().settings.serverPort) {
       configStore.updateSettings({ serverPort: boundPort });
     }
+    deviceMapperManager.start();
 
     bridgeManager = new IRacingBridgeManager(
       (liveState) => {
@@ -720,6 +842,7 @@ if (!gotSingleInstanceLock) {
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
   if (tickInterval) clearInterval(tickInterval);
+  deviceMapperManager?.stop();
   bridgeManager?.stop();
   telemetryServer?.stop();
 });

@@ -12,6 +12,14 @@ import type {
   LicenseProfile,
   RaceRecord,
 } from '../src/types/dashboard';
+import type {
+  DashPageId,
+  DeviceMapperConfig,
+  DeviceMapperRuntimeState,
+  LearnTargetDescriptor,
+  MapperOutputAction,
+  PhysicalInputRef,
+} from '../src/types/deviceMapper';
 import type { EndurancePlan } from '../src/types/endurance';
 import type { RecordedSession, RecordedSessionMeta } from '../src/types/telemetrySession';
 import type { IRacingApiSyncResult } from './iracingApi';
@@ -84,10 +92,33 @@ export interface ApexElectronAPI {
     driverInfo?: { driverName?: string; custId?: number }
   ) => Promise<CareerDashboardData>;
   resetDashboardData: () => Promise<CareerDashboardData>;
+  getMapperConfig: () => Promise<DeviceMapperConfig>;
+  saveMapperConfig: (
+    config: DeviceMapperConfig
+  ) => Promise<{ config: DeviceMapperConfig; state: DeviceMapperRuntimeState }>;
+  resetMapperPreset: (
+    preset: 'moza-gs-v2p' | 'generic'
+  ) => Promise<{ config: DeviceMapperConfig; state: DeviceMapperRuntimeState }>;
+  getMapperState: () => Promise<DeviceMapperRuntimeState>;
+  setMapperLearnMode: (target: LearnTargetDescriptor | null) => Promise<DeviceMapperRuntimeState>;
+  setMapperActiveProfile: (profileId: string) => Promise<DeviceMapperRuntimeState>;
+  setMapperActiveDashSlot: (slotId: string) => Promise<DeviceMapperRuntimeState>;
+  setMapperDashPage: (page: DashPageId) => Promise<DeviceMapperRuntimeState>;
+  simulateMapperControlSlot: (slotId: string) => Promise<DeviceMapperRuntimeState>;
+  testMapperAction: (
+    action: MapperOutputAction,
+    delayMs?: number,
+    label?: string
+  ) => Promise<{ scheduledMs: number }>;
+  refreshMapperDevices: () => Promise<DeviceMapperRuntimeState>;
   onConfigUpdated: (cb: (config: AppConfig) => void) => () => void;
   onIRacingStatus: (cb: (connected: boolean) => void) => () => void;
   onDashboardUpdated: (cb: (data: CareerDashboardData) => void) => () => void;
   onAutoFuelEvent: (cb: (event: AutoFuelApplyResult) => void) => () => void;
+  onMapperState: (cb: (state: DeviceMapperRuntimeState) => void) => () => void;
+  onMapperLearnedInput: (
+    cb: (payload: { target: LearnTargetDescriptor; input: PhysicalInputRef }) => void
+  ) => () => void;
 }
 
 const api: ApexElectronAPI = {
@@ -127,6 +158,18 @@ const api: ApexElectronAPI = {
   importDashboardRaces: (races, licensesPatch, driverInfo) =>
     ipcRenderer.invoke('dashboard:import', races, licensesPatch, driverInfo),
   resetDashboardData: () => ipcRenderer.invoke('dashboard:reset'),
+  getMapperConfig: () => ipcRenderer.invoke('mapper:getConfig'),
+  saveMapperConfig: (next) => ipcRenderer.invoke('mapper:saveConfig', next),
+  resetMapperPreset: (preset) => ipcRenderer.invoke('mapper:resetPreset', preset),
+  getMapperState: () => ipcRenderer.invoke('mapper:getState'),
+  setMapperLearnMode: (target) => ipcRenderer.invoke('mapper:setLearn', target),
+  setMapperActiveProfile: (profileId) => ipcRenderer.invoke('mapper:setActiveProfile', profileId),
+  setMapperActiveDashSlot: (slotId) => ipcRenderer.invoke('mapper:setActiveDashSlot', slotId),
+  setMapperDashPage: (page) => ipcRenderer.invoke('mapper:setDashPage', page),
+  simulateMapperControlSlot: (slotId) => ipcRenderer.invoke('mapper:simulateSlot', slotId),
+  testMapperAction: (action, delayMs, label) =>
+    ipcRenderer.invoke('mapper:testAction', action, delayMs, label),
+  refreshMapperDevices: () => ipcRenderer.invoke('mapper:refreshDevices'),
   onConfigUpdated: (cb) => {
     const handler = (_e: Electron.IpcRendererEvent, cfg: AppConfig) => cb(cfg);
     ipcRenderer.on('config:updated', handler);
@@ -146,6 +189,19 @@ const api: ApexElectronAPI = {
     const handler = (_e: Electron.IpcRendererEvent, ev: AutoFuelApplyResult) => cb(ev);
     ipcRenderer.on('pit:autoFuelEvent', handler);
     return () => ipcRenderer.removeListener('pit:autoFuelEvent', handler);
+  },
+  onMapperState: (cb) => {
+    const handler = (_e: Electron.IpcRendererEvent, st: DeviceMapperRuntimeState) => cb(st);
+    ipcRenderer.on('mapper:state', handler);
+    return () => ipcRenderer.removeListener('mapper:state', handler);
+  },
+  onMapperLearnedInput: (cb) => {
+    const handler = (
+      _e: Electron.IpcRendererEvent,
+      payload: { target: LearnTargetDescriptor; input: PhysicalInputRef }
+    ) => cb(payload);
+    ipcRenderer.on('mapper:learnedInput', handler);
+    return () => ipcRenderer.removeListener('mapper:learnedInput', handler);
   },
 };
 

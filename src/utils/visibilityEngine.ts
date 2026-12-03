@@ -123,6 +123,7 @@ export function createDefaultVisibility(id: WidgetId): WidgetVisibilityRules {
     id === 'boost-battery' ||
     id === 'bottoming-detector' ||
     id === 'electronics-hud' ||
+    id === 'wheel-mapper-hud' ||
     id === 'tyres' ||
     id === 'zoom-map' ||
     id === 'traffic-warning'

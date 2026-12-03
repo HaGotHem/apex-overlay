@@ -6,6 +6,7 @@ import path from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
 import { app } from 'electron';
 import type { AppConfig, PitCommandPayload } from '../src/types/overlay';
+import type { DeviceMapperRuntimeState } from '../src/types/deviceMapper';
 import type { TelemetryState } from '../src/types/telemetry';
 import type { EndurancePlan } from '../src/types/endurance';
 
@@ -21,7 +22,7 @@ const MIME_TYPES: Record<string, string> = {
 };
 
 export interface RemoteClientAction {
-  type: 'pit' | 'auto_fuel' | 'dash_module' | 'profile';
+  type: 'pit' | 'auto_fuel' | 'dash_module' | 'profile' | 'mapper_profile' | 'mapper_dash_page';
   payload?: unknown;
 }
 
@@ -45,6 +46,7 @@ export class TelemetryServer {
   private port: number;
   private getConfig: () => AppConfig;
   private getEndurance?: () => EndurancePlan | null;
+  private getMapperState?: () => DeviceMapperRuntimeState | null;
   private onRemoteAction?: (action: RemoteClientAction) => void;
   private distDir?: string;
   private lastTelemetry: TelemetryState | null = null;
@@ -57,6 +59,7 @@ export class TelemetryServer {
       | {
           distDir?: string;
           getEndurance?: () => EndurancePlan | null;
+          getMapperState?: () => DeviceMapperRuntimeState | null;
           onRemoteAction?: (action: RemoteClientAction) => void;
         }
   ) {
@@ -67,6 +70,7 @@ export class TelemetryServer {
     } else {
       this.distDir = optsOrDistDir?.distDir;
       this.getEndurance = optsOrDistDir?.getEndurance;
+      this.getMapperState = optsOrDistDir?.getMapperState;
       this.onRemoteAction = optsOrDistDir?.onRemoteAction;
     }
   }
@@ -109,6 +113,12 @@ export class TelemetryServer {
     if (reqUrl.pathname === '/api/endurance') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(this.getEndurance?.() ?? null));
+      return;
+    }
+
+    if (reqUrl.pathname === '/api/mapper') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(this.getMapperState?.() ?? null));
       return;
     }
 
@@ -232,6 +242,10 @@ export class TelemetryServer {
         if (endurance) {
           ws.send(JSON.stringify({ type: 'endurance', data: endurance }));
         }
+        const mapperState = this.getMapperState?.();
+        if (mapperState) {
+          ws.send(JSON.stringify({ type: 'mapper', data: mapperState }));
+        }
       } catch {
         // ignore
       }
@@ -280,6 +294,16 @@ export class TelemetryServer {
   public broadcastEndurance(plan: EndurancePlan): void {
     if (!this.wss || this.wss.clients.size === 0) return;
     const payload = JSON.stringify({ type: 'endurance', data: plan });
+    for (const client of this.wss.clients) {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(payload);
+      }
+    }
+  }
+
+  public broadcastMapperState(state: DeviceMapperRuntimeState): void {
+    if (!this.wss || this.wss.clients.size === 0) return;
+    const payload = JSON.stringify({ type: 'mapper', data: state });
     for (const client of this.wss.clients) {
       if (client.readyState === WebSocket.OPEN) {
         client.send(payload);

@@ -9,6 +9,7 @@ import {
   EyeOff,
   Flag,
   FolderKanban,
+  Gamepad2,
   Gauge,
   Keyboard,
   Layers,
@@ -34,6 +35,7 @@ import {
   WIDGET_MAP,
   WIDGET_REGISTRY,
 } from '../registry/widgets';
+import type { DeviceMapperRuntimeState } from '../types/deviceMapper';
 import type {
   DisplayInfo,
   HotkeyActionId,
@@ -68,6 +70,7 @@ const TelemetryStudio = React.lazy(() =>
   import('./telemetry/TelemetryStudio').then((m) => ({ default: m.TelemetryStudio }))
 );
 const EnduranceView = React.lazy(() => import('./endurance/EnduranceView'));
+const DeviceMapperView = React.lazy(() => import('./mapper/DeviceMapperView'));
 
 const ACCENT_PRESETS = [
   '#ef4444',
@@ -196,8 +199,20 @@ export const ControlPanel: React.FC = () => {
   } = useAppConfig();
 
   const effectivePort = urlPort ?? baseConfig.settings.serverPort;
-  const { telemetry, inputHistory, wsConnected, remoteConfig } = useTelemetry(effectivePort);
+  const { telemetry, inputHistory, wsConnected, remoteConfig, mapperState: wsMapperState } =
+    useTelemetry(effectivePort);
   const config = !window.apexAPI && remoteConfig ? remoteConfig : baseConfig;
+  const [ipcMapperState, setIpcMapperState] = useState<DeviceMapperRuntimeState | null>(null);
+
+  useEffect(() => {
+    const api = window.apexAPI;
+    if (!api) return;
+    api.getMapperState().then(setIpcMapperState).catch(() => {});
+    const unsub = api.onMapperState(setIpcMapperState);
+    return () => unsub();
+  }, []);
+
+  const mapperState = wsMapperState ?? ipcMapperState;
 
   const [selectedId, setSelectedId] = useState<WidgetId>('race-dashboard');
   const [inspectorTab, setInspectorTab] = useState<
@@ -208,9 +223,19 @@ export const ControlPanel: React.FC = () => {
   const [backdrop, setBackdrop] = useState<PreviewBackdrop>('track');
   const [previewSim, setPreviewSim] = useState<PreviewSimState>('track');
   const [previewZoom, setPreviewZoom] = useState<number>(1);
-  const [activeView, setActiveView] = useState<'dashboard' | 'overlays' | 'telemetry' | 'endurance'>(() => {
+  const [activeView, setActiveView] = useState<
+    'dashboard' | 'overlays' | 'mapper' | 'telemetry' | 'endurance'
+  >(() => {
     const v = new URLSearchParams(window.location.search).get('view');
-    if (v === 'overlays' || v === 'telemetry' || v === 'dashboard' || v === 'endurance') return v;
+    if (
+      v === 'overlays' ||
+      v === 'mapper' ||
+      v === 'telemetry' ||
+      v === 'dashboard' ||
+      v === 'endurance'
+    ) {
+      return v;
+    }
     return 'dashboard';
   });
 
@@ -710,7 +735,7 @@ export const ControlPanel: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveView('overlays')}
-              className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+              className={`px-2 py-1 rounded-md font-semibold flex items-center gap-1 whitespace-nowrap transition-colors ${
                 activeView === 'overlays'
                   ? 'bg-white/[0.12] text-white'
                   : 'text-slate-400 hover:text-white'
@@ -718,6 +743,20 @@ export const ControlPanel: React.FC = () => {
             >
               <Layers className="w-3.5 h-3.5" />
               Overlays
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('mapper')}
+              className={`px-2 py-1 rounded-md font-semibold flex items-center gap-1 whitespace-nowrap transition-colors ${
+                activeView === 'mapper'
+                  ? 'bg-white/[0.12] text-white'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Gamepad2 className="w-3.5 h-3.5 text-amber-400" />
+              <span>
+                <span className="hidden xl:inline">Device </span>Mapper
+              </span>
             </button>
             <button
               type="button"
@@ -902,6 +941,24 @@ export const ControlPanel: React.FC = () => {
             mode={config.settings.mode}
             iracingConnected={iracingConnected}
             onSwitchMode={(m) => updateSettings({ mode: m })}
+          />
+        </Suspense>
+      ) : activeView === 'mapper' ? (
+        <Suspense
+          fallback={
+            <div className="flex-1 flex items-center justify-center text-xs font-mono text-slate-400">
+              Chargement Device Mapper Moza GS V2P...
+            </div>
+          }
+        >
+          <DeviceMapperView
+            layoutProfiles={config.profiles}
+            wheelHudEnabled={Boolean(config.widgets['wheel-mapper-hud']?.enabled)}
+            onToggleWheelHud={() =>
+              updateWidget('wheel-mapper-hud', {
+                enabled: !config.widgets['wheel-mapper-hud']?.enabled,
+              })
+            }
           />
         </Suspense>
       ) : activeView === 'telemetry' ? (
@@ -1186,6 +1243,7 @@ export const ControlPanel: React.FC = () => {
                           inputHistory={inputHistory}
                           config={config}
                           widgetConfig={selectedCfg}
+                          mapperState={mapperState}
                         />
                       </div>
                     </div>
@@ -1315,6 +1373,7 @@ export const ControlPanel: React.FC = () => {
                   updateSettings={updateSettings}
                   capturingGamepadAction={capturingGamepadAction}
                   onStartCaptureGamepad={setCapturingGamepadAction}
+                  onOpenMapper={() => setActiveView('mapper')}
                 />
               ) : inspectorTab === 'companion' ? (
                 <CompanionTab
